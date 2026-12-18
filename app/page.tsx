@@ -25,7 +25,7 @@ const CHECKLIST: { category: string; items: CheckItem[] }[] = [
     { label: "Materassino a depressione con pompetta", notOn: ["94"] },
     { label: "Telo portaferiti" },
   ] },
-  { category: "Vano sopra barella", items: [
+  { category: "Vano alto sinistro posteriore", items: [
     { label: "Ferma capo (base + 2 lacci + cuscino)" },
     { label: "Ragno" }, { label: "Steccobende" },
   ] },
