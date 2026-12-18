@@ -19,7 +19,7 @@ const CHECKLIST: { category: string; items: CheckItem[] }[] = [
     { label: "Collari cervicali (rosso/verde - giallo/arancione)" },
     { label: "Salviette di carta" },
     { label: "Guanti taglia S" }, { label: "Guanti taglia M" }, { label: "Guanti taglia L" },
-    { label: "Scatola porta aghi" }, { label: "Ked completo" }, { label: "Aspiratore automatico" },
+    { label: "Scatola porta aghi" }, { label: "Ked completo" }, { label: "Aspiratore automatico" }, { label: "Pedilok" },
   ] },
   { category: "Panca", items: [
     { label: "Materassino a depressione con pompetta", notOn: ["94"] },
@@ -58,7 +58,6 @@ const CHECKLIST: { category: string; items: CheckItem[] }[] = [
   { category: "Tasca destra", items: [
     { label: "Set paziente infetto" }, { label: "Set parto" },
     { label: "Set accesso venoso" }, { label: "Abbattitore odori sgradevoli" },
-    { label: "Pedilok", notOn: ["94", "98", "99"] },
   ] },
   { category: "Pediatrico", items: [
     { label: "N° 3 steccobende blu pediatrico", notOn: ["94", "98", "99"] },
