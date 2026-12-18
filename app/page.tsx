@@ -29,7 +29,7 @@ const CHECKLIST: { category: string; items: CheckItem[] }[] = [
     { label: "Ferma capo (base + 2 lacci + cuscino)" },
     { label: "Ragno" }, { label: "Steccobende" },
   ] },
-  { category: "Ossigeno e immobilizzazione", items: [
+  { category: "Ossigeno", items: [
     { label: "AMBU con reservoir (1 maschera bimbo + 3 adulti)", notOn: ["94", "99"] },
     { label: "N° 6 mascherine O2 adulto" }, { label: "N° 2 bombolini O2" },
     { label: "Pressione bombole O2 (sostituire se < 50 atm)" },
