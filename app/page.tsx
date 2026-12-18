@@ -17,7 +17,8 @@ const CHECKLIST: { category: string; items: CheckItem[] }[] = [
     { label: "Barella" }, { label: "Coperta" }, { label: "Sedia", notOn: ["99"] },
     { label: "Cucchiaio - Spinale - SCCOP" },
     { label: "Collari cervicali (rosso/verde - giallo/arancione)" },
-    { label: "Salviette di carta" }, { label: "Guanti (taglia media - larga)" },
+    { label: "Salviette di carta" },
+    { label: "Guanti taglia S" }, { label: "Guanti taglia M" }, { label: "Guanti taglia L" },
   ] },
   { category: "Panca", items: [
     { label: "Materasso a depressione con pompetta", notOn: ["94"] },
@@ -94,7 +95,9 @@ const CHECKLIST: { category: string; items: CheckItem[] }[] = [
   ] },
   { category: "Cabina guida", items: [
     { label: "Carburante" }, { label: "N° 3 torce antivento + accendino" },
-    { label: "Mascherine + guanti taglie (M-L)" },
+    { label: "Mascherine" },
+    { label: "Guanti taglia S (cabina)" }, { label: "Guanti taglia M (cabina)" },
+    { label: "Guanti taglia L (cabina)" },
     { label: "Libretto vettura + Tuttocittà" }, { label: "Sapone lavamani" },
     { label: "Blocco rapportini" }, { label: "N° 2-3 pettorine" },
     { label: "Torcia elettrica (sotto carica)" },
