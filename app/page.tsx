@@ -32,7 +32,7 @@ const CHECKLIST: { category: string; items: CheckItem[] }[] = [
     { label: "Ragno" }, { label: "Steccobende" },
   ] },
   { category: "Vano alto sinistro anteriore", items: [
-    { label: "AMBU con reservoir (1 maschera bimbo + 3 adulti)" },
+    { label: "AMBU con reservoir" },
     { label: "N° 6 mascherine O2 adulto" },
     { label: "N° 4 soluzioni di fisiologica 0,9% cloruro di sodio e acqua distillata" },
     { label: "N° 12 ghiaccio" }, { label: "N° 6 sacchettini" },
