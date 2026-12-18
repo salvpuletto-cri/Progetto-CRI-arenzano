@@ -55,8 +55,6 @@ const CHECKLIST: { category: string; items: CheckItem[] }[] = [
     { label: "Garze sterili e non" }, { label: "Scatola cerotti" },
     { label: "Salviette ammoniaca" }, { label: "N° 3 teli termici" },
     { label: "Sacchetti vomito" }, { label: "Teli sterili" },
-  ] },
-  { category: "Tasca destra", items: [
     { label: "Set paziente infetto" }, { label: "Set parto" },
     { label: "Set accesso venoso" }, { label: "Abbattitore odori sgradevoli" },
   ] },
