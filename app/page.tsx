@@ -43,9 +43,10 @@ const CHECKLIST: { category: string; items: CheckItem[] }[] = [
     { label: "Canule di Guedel (00-0-1-2-3-4)" },
     { label: "N° 2 masch. O2 pediatriche" }, { label: "N° 1 maschera Venturi" },
   ] },
-  { category: "3° cassetto", items: [{ label: "Elettrodi - Gel - Rasoi" }] },
+  { category: "3° cassetto", items: [
+    { label: "Elettrodi - Gel - Rasoi" }, { label: "Canule di aspirazione" },
+  ] },
   { category: "Alto sinistra", items: [
-    { label: "Canule di aspirazione" },
     { label: "N° 4 soluzioni di fisiologica 0,9% cloruro di sodio e acqua distillata" },
     { label: "N° 12 ghiaccio" }, { label: "N° 6 sacchettini" },
     { label: "N° 2 porta flebo" },
