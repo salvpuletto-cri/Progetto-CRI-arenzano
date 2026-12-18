@@ -59,11 +59,6 @@ const CHECKLIST: { category: string; items: CheckItem[] }[] = [
     { label: "Set paziente infetto" }, { label: "Set parto" },
     { label: "Set accesso venoso" }, { label: "Abbattitore odori sgradevoli" },
   ] },
-  { category: "Pediatrico", items: [
-    { label: "N° 3 steccobende blu pediatrico", notOn: ["94", "98", "99"] },
-    { label: "N° 3 collari cervicali pediatrico", notOn: ["94", "98", "99"] },
-    { label: "Rescue bag pediatrica", notOn: ["94", "98", "99"] },
-  ] },
   { category: "DAE", items: [
     { label: "Indicatore di stato" }, { label: "Piastre + N° 2 rasoi" },
     { label: "N° 1 batteria di scorta" },
