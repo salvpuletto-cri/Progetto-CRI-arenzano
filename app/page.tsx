@@ -51,10 +51,11 @@ const CHECKLIST: { category: string; items: CheckItem[] }[] = [
     { label: "N° 12 ghiaccio" }, { label: "N° 6 sacchettini" },
     { label: "N° 2 porta flebo" },
   ] },
-  { category: "Alto destra", items: [
+  { category: "Vano sopra panca", items: [
     { label: "Nastrocerotto - Selfix" },
     { label: "Garze sterili e non" }, { label: "Scatola cerotti" },
     { label: "Salviette ammoniaca" }, { label: "N° 3 teli termici" },
+    { label: "Sacchetti vomito" }, { label: "Teli sterili" },
   ] },
   { category: "Tasca destra", items: [
     { label: "Set paziente infetto" }, { label: "Set parto" },
