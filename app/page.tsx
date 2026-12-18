@@ -87,7 +87,7 @@ const CHECKLIST: { category: string; items: CheckItem[] }[] = [
     { label: "Tasca esterna: Guanti" },
   ] },
   { category: "Vano sopra cabina guida", items: [
-    { label: "N° 4 lenzuola" }, { label: "N° 3 cinghie" }, { label: "N° 3 occhiali di protezione" },
+    { label: "N° 4 lenzuola" }, { label: "N° 3 cinghie" }, { label: "N° 3 occhiali di protezione" }, { label: "AMBU con reservoir" },
   ] },
   { category: "Cabina guida", items: [
     { label: "Carburante" }, { label: "N° 3 torce antivento + accendino" },
