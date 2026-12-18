@@ -22,7 +22,7 @@ const CHECKLIST: { category: string; items: CheckItem[] }[] = [
   ] },
   { category: "Panca", items: [
     { label: "Materassino a depressione con pompetta", notOn: ["94"] },
-    { label: "Scatola porta aghi" }, { label: "Telo da trasporto portaferiti" },
+    { label: "Scatola porta aghi" }, { label: "Telo portaferiti" },
   ] },
   { category: "Sopra porta", items: [
     { label: "Ferma capo (base + 2 lacci + cuscino)" },
