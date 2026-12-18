@@ -56,7 +56,7 @@ const CHECKLIST: { category: string; items: CheckItem[] }[] = [
     { label: "Salviette ammoniaca" }, { label: "N° 3 teli termici" },
     { label: "Sacchetti vomito" }, { label: "Teli sterili" },
     { label: "Set paziente infetto" }, { label: "Set parto" },
-    { label: "Set accesso venoso" }, { label: "Abbattitore odori sgradevoli" },
+    { label: "Set accesso venoso" },
   ] },
   { category: "DAE", items: [
     { label: "Indicatore di stato" }, { label: "Piastre + N° 2 rasoi" },
