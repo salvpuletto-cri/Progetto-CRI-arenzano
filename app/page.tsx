@@ -575,11 +575,6 @@ function Checklist({ shift, userId, profileName, onDone }: {
           </button>
         ))}
       </div>
-      <p className="muted">
-        Controllo ambulanza (Allegato A). Tocca solo ciò che manca o va sostituito:
-        alla chiusura il resto viene segnato presente.
-        {vehicle ? ` Le voci non previste sull'ambulanza ${vehicle} sono nascoste.` : ""}
-      </p>
       {visible.map(({ category, items }) => (
         <div key={category}>
           <h3>{category}</h3>
