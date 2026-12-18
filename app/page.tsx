@@ -21,7 +21,7 @@ const CHECKLIST: { category: string; items: CheckItem[] }[] = [
     { label: "Guanti taglia S" }, { label: "Guanti taglia M" }, { label: "Guanti taglia L" },
   ] },
   { category: "Panca", items: [
-    { label: "Materasso a depressione con pompetta", notOn: ["94"] },
+    { label: "Materassino a depressione con pompetta", notOn: ["94"] },
     { label: "Scatola porta aghi" },
   ] },
   { category: "Sopra porta", items: [
@@ -30,7 +30,7 @@ const CHECKLIST: { category: string; items: CheckItem[] }[] = [
     { label: "Ked completo" }, { label: "Telo da trasporto" },
   ] },
   { category: "Ossigeno e immobilizzazione", items: [
-    { label: "Steccobende a depressione", notOn: ["94", "96", "98", "99"] },
+    { label: "Steccobende", notOn: ["94", "96", "98", "99"] },
     { label: "AMBU con reservoir (1 maschera bimbo + 3 adulti)", notOn: ["94", "99"] },
     { label: "N° 6 mascherine O2 adulto" }, { label: "N° 2 bombolini O2" },
     { label: "Pressione bombole O2 (sostituire se < 50 atm)" },
