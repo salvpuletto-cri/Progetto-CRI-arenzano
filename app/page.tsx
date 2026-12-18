@@ -52,7 +52,7 @@ const CHECKLIST: { category: string; items: CheckItem[] }[] = [
     { label: "N° 2 porta flebo" },
   ] },
   { category: "Alto destra", items: [
-    { label: "N° 3 cinghie" }, { label: "Nastrocerotto - Selfix" },
+    { label: "Nastrocerotto - Selfix" },
     { label: "Garze sterili e non" }, { label: "Scatola cerotti" },
     { label: "Salviette ammoniaca" }, { label: "N° 3 teli termici" },
   ] },
