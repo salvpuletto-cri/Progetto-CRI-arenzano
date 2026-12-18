@@ -22,12 +22,12 @@ const CHECKLIST: { category: string; items: CheckItem[] }[] = [
   ] },
   { category: "Panca", items: [
     { label: "Materassino a depressione con pompetta", notOn: ["94"] },
-    { label: "Scatola porta aghi" }, { label: "Telo portaferiti" },
+    { label: "Scatola porta aghi" }, { label: "Telo da trasporto portaferiti" },
   ] },
   { category: "Sopra porta", items: [
     { label: "Ferma capo (base + 2 lacci + cuscino)" },
     { label: "Ragno" },
-    { label: "Ked completo" }, { label: "Telo da trasporto" },
+    { label: "Ked completo" },
   ] },
   { category: "Ossigeno e immobilizzazione", items: [
     { label: "Steccobende", notOn: ["94", "96", "98", "99"] },
