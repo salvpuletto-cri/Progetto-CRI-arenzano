@@ -44,7 +44,7 @@ const CHECKLIST: { category: string; items: CheckItem[] }[] = [
     { label: "N° 2 masch. O2 pediatriche" }, { label: "N° 1 maschera Venturi" },
   ] },
   { category: "3° cassetto", items: [
-    { label: "Elettrodi - Gel - Rasoi" }, { label: "Canule di aspirazione" },
+    { label: "Elettrodi - Gel - Rasoi" }, { label: "Canule di aspirazione" }, { label: "Acqua ossigenata" },
   ] },
   { category: "Alto sinistra", items: [
     { label: "N° 4 soluzioni di fisiologica 0,9% cloruro di sodio e acqua distillata" },
