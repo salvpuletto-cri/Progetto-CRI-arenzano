@@ -40,7 +40,7 @@ const CHECKLIST: { category: string; items: CheckItem[] }[] = [
   { category: "1° cassetto", items: [
     { label: "Forbici Robins" }, { label: "Forbici piccole" }, { label: "Tiralingua" },
     { label: "Apribocca" }, { label: "Fonendo" },
-    { label: "Raccordi canule aspirazione" }, { label: "N° 3 occhiali di protezione" },
+    { label: "Raccordi canule aspirazione" },
   ] },
   { category: "2° cassetto", items: [
     { label: "Canule di Guedel (00-0-1-2-3-4)" },
@@ -86,7 +86,7 @@ const CHECKLIST: { category: string; items: CheckItem[] }[] = [
     { label: "Tasca esterna: Guanti" },
   ] },
   { category: "Vano sopra cabina guida", items: [
-    { label: "N° 4 lenzuola" }, { label: "N° 3 cinghie" },
+    { label: "N° 4 lenzuola" }, { label: "N° 3 cinghie" }, { label: "N° 3 occhiali di protezione" },
   ] },
   { category: "Cabina guida", items: [
     { label: "Carburante" }, { label: "N° 3 torce antivento + accendino" },
