@@ -10,7 +10,7 @@ const ROLES = ["Autista", "Capo equipaggio", "Soccorritore", "Soccorritore 2"] a
 // (foto cartacea fornita da Salvatore il 18 dicembre 2026).
 // notOn = ID ambulanza per cui la voce è segnata "NO" sul foglio.
 // Le voci barrate a penna sul foglio sono escluse.
-const VEHICLES = ["93", "94", "96", "98", "99"] as const;
+const VEHICLES = ["3091", "3092", "96"] as const;
 type CheckItem = { label: string; notOn?: string[] };
 const CHECKLIST: { category: string; items: CheckItem[] }[] = [
   { category: "Attrezzatura ambulanza", items: [
