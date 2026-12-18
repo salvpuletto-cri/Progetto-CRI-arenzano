@@ -136,3 +136,10 @@ drop policy if exists "activity read" on public.activity;
 create policy "activity read" on public.activity for select to authenticated using (true);
 drop policy if exists "activity insert own" on public.activity;
 create policy "activity insert own" on public.activity for insert to authenticated with check (actor_id = auth.uid());
+-- Permessi per gli utenti autenticati (le policy RLS restano attive)
+grant select, insert, update on public.profiles to authenticated;
+grant select, insert, update, delete on public.shifts to authenticated;
+grant select, insert, delete on public.signups to authenticated;
+grant select, insert, update on public.checklist_entries to authenticated;
+grant select, insert, update on public.checklist_closures to authenticated;
+grant select, insert on public.activity to authenticated;

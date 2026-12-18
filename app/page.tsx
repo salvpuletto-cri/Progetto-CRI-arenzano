@@ -6,13 +6,100 @@ import { supabase, supabaseConfigured } from "@/lib/supabase";
 
 const ROLES = ["Autista", "Capo equipaggio", "Soccorritore", "Soccorritore 2"] as const;
 
-const CHECKLIST: { category: string; items: string[] }[] = [
-  { category: "Veicolo", items: ["Carburante", "Luci e sirene", "Pneumatici", "Documenti e libretto"] },
-  { category: "Barella e trasporto", items: ["Barella principale", "Sedia portantina", "Tavola spinale", "Fermacapo e cinghie"] },
-  { category: "Ossigeno e vie aeree", items: ["Bombola ossigeno principale", "Bombola ossigeno portatile", "Maschere ossigeno", "Aspiratore"] },
-  { category: "Monitoraggio e DAE", items: ["DAE e piastre", "Monitor / saturimetro", "Sfigmomanometro", "Glucometro"] },
-  { category: "Materiale sanitario", items: ["Kit medicazione", "Guanti (varie misure)", "Garze e bende", "Collari cervicali", "Steccobende"] },
-  { category: "Dotazioni", items: ["Radio / telefono di servizio", "Torce", "Coperte", "Sacche rifiuti speciali"] },
+// Checklist "Allegato A: Controllo Ambulanza" CRI Comitato di Arenzano
+// (foto cartacea fornita da Salvatore il 18 dicembre 2026).
+// notOn = ID ambulanza per cui la voce è segnata "NO" sul foglio.
+// Le voci barrate a penna sul foglio sono escluse.
+const VEHICLES = ["93", "94", "96", "98", "99"] as const;
+type CheckItem = { label: string; notOn?: string[] };
+const CHECKLIST: { category: string; items: CheckItem[] }[] = [
+  { category: "Attrezzatura ambulanza", items: [
+    { label: "Barella" }, { label: "Coperta" }, { label: "Sedia", notOn: ["99"] },
+    { label: "Cucchiaio - Spinale - SCCOP" },
+    { label: "Collari cervicali (rosso/verde - giallo/arancione)" },
+    { label: "Salviette di carta" }, { label: "Guanti (taglia media - larga)" },
+  ] },
+  { category: "Panca", items: [
+    { label: "Materasso a depressione con pompetta", notOn: ["94"] },
+    { label: "Scatola porta aghi" },
+  ] },
+  { category: "Sopra porta", items: [
+    { label: "Ferma capo (base + 2 lacci + cuscino)" },
+    { label: "Ragno (stecco benda braccio e gamba)" },
+    { label: "Ked completo" }, { label: "Telo da trasporto" },
+  ] },
+  { category: "Ossigeno e immobilizzazione", items: [
+    { label: "Steccobende a depressione", notOn: ["94", "96", "98", "99"] },
+    { label: "AMBU con reservoir (1 maschera bimbo + 3 adulti)", notOn: ["94", "99"] },
+    { label: "N° 6 mascherine O2 adulto" }, { label: "N° 2 bombolini O2" },
+    { label: "Pressione bombole O2 (sostituire se < 50 atm)" },
+  ] },
+  { category: "1° cassetto", items: [
+    { label: "Forbici Robins" }, { label: "Forbici piccole" }, { label: "Tiralingua" },
+    { label: "Apribocca" }, { label: "Fonendo" },
+    { label: "Raccordi canule aspirazione" }, { label: "N° 3 occhiali di protezione" },
+  ] },
+  { category: "2° cassetto", items: [
+    { label: "Canule di Guedel (00-0-1-2-3-4)" },
+    { label: "N° 2 masch. O2 pediatriche" }, { label: "N° 1 maschera Venturi" },
+  ] },
+  { category: "3° cassetto", items: [{ label: "Elettrodi - Gel - Rasoi" }] },
+  { category: "Alto sinistra", items: [
+    { label: "Canule di aspirazione" },
+    { label: "Aspiratore automatico", notOn: ["94", "99"] },
+    { label: "N° 4 soluzioni di fisiologica 0,9% cloruro di sodio e acqua distillata" },
+    { label: "N° 12 ghiaccio" }, { label: "N° 6 sacchettini" },
+    { label: "N° 2 porta flebo" }, { label: "N° 4 lenzuola" },
+  ] },
+  { category: "Alto destra", items: [
+    { label: "N° 3 cinghie" }, { label: "Nastrocerotto - Selfix" },
+    { label: "Garze sterili e non" }, { label: "Scatola cerotti" },
+    { label: "Salviette ammoniaca" }, { label: "N° 3 teli termici" },
+  ] },
+  { category: "Tasca destra", items: [
+    { label: "Set paziente infetto" }, { label: "Set parto" },
+    { label: "Set accesso venoso" }, { label: "Abbattitore odori sgradevoli" },
+    { label: "Pedilok", notOn: ["94", "98", "99"] },
+  ] },
+  { category: "Pediatrico", items: [
+    { label: "N° 3 steccobende blu pediatrico", notOn: ["94", "98", "99"] },
+    { label: "N° 3 collari cervicali pediatrico", notOn: ["94", "98", "99"] },
+    { label: "Rescue bag pediatrica", notOn: ["94", "98", "99"] },
+  ] },
+  { category: "DAE", items: [
+    { label: "Indicatore di stato" }, { label: "Piastre + N° 2 rasoi" },
+    { label: "N° 1 batteria di scorta" },
+  ] },
+  { category: "Rescue Bag Grande - Verde", items: [
+    { label: "AMBU con reservoir n°3 masch. pediatriche n°3 masch. adulto" },
+    { label: "Canule di Guedel" },
+  ] },
+  { category: "Rescue Bag Grande - Arancio", items: [
+    { label: "Forbici piccole - Tiralingua" },
+    { label: "Apribocca - Garze - Garze sterili" },
+    { label: "Fisiologica - Selfix - Nastro cerotto" },
+  ] },
+  { category: "Rescue Bag Grande - Giallo", items: [
+    { label: "N° 5 mascherine O2 adulti" }, { label: "N° 3 occhialini" },
+  ] },
+  { category: "Rescue Bag Grande - Rosso", items: [
+    { label: "Fonendo - Sfigmomanometro" }, { label: "Pulsimetro - Termometro" },
+    { label: "Pile di ricambio" },
+  ] },
+  { category: "Rescue Bag Grande - Tasche", items: [
+    { label: "Interno laterale: N° 5 mascherine O2 pediatriche" },
+    { label: "Interno anteriore: N° 2 teli termici + N° 2 teli sterili" },
+    { label: "Interno anteriore: Forbici di Robins" },
+    { label: "Tasca esterna: Guanti" },
+  ] },
+  { category: "Cabina guida", items: [
+    { label: "Carburante" }, { label: "N° 3 torce antivento + accendino" },
+    { label: "Mascherine + guanti taglie (M-L)" },
+    { label: "Libretto vettura + Tuttocittà" }, { label: "Sapone lavamani" },
+    { label: "Blocco rapportini" }, { label: "N° 2-3 pettorine" },
+    { label: "Torcia elettrica (sotto carica)" },
+    { label: "Controllo impianto elettrico e luci" }, { label: "Fumogeni" },
+  ] },
 ];
 
 type Profile = { id: string; name: string; phone: string; default_role: string };
@@ -400,11 +487,20 @@ function Checklist({ shift, userId, profileName, onDone }: {
   shift: Shift; userId: string; profileName: string; onDone: (msg: string) => Promise<void>;
 }) {
   const [entries, setEntries] = useState<Record<string, Entry>>({});
+  const [vehicle, setVehicle] = useState("");
   const [km, setKm] = useState("");
   const [fuel, setFuel] = useState("");
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+
+  // Voci applicabili all'ambulanza scelta (sul foglio: "NO" = non presente su quel mezzo)
+  const visible = CHECKLIST
+    .map(({ category, items }) => ({
+      category,
+      items: items.filter((i) => !vehicle || !i.notOn?.includes(vehicle)),
+    }))
+    .filter(({ items }) => items.length > 0);
 
   useEffect(() => {
     (async () => {
@@ -413,7 +509,10 @@ function Checklist({ shift, userId, profileName, onDone }: {
       const { data: closure } = await supabase.from("checklist_closures")
         .select("*").eq("shift_id", shift.id).maybeSingle();
       if (closure) {
-        setKm(closure.km?.toString() ?? ""); setFuel(closure.fuel ?? ""); setNotes(closure.notes ?? "");
+        setKm(closure.km?.toString() ?? ""); setFuel(closure.fuel ?? "");
+        const m = (closure.notes ?? "").match(/^\[Ambulanza (\d+)\]\s*/);
+        if (m) { setVehicle(m[1]); setNotes((closure.notes ?? "").slice(m[0].length)); }
+        else setNotes(closure.notes ?? "");
       }
     })();
   }, [shift.id]);
@@ -432,7 +531,7 @@ function Checklist({ shift, userId, profileName, onDone }: {
   async function close() {
     setBusy(true); setMsg("");
     // Segna "presente" tutto ciò che non è stato toccato
-    const rows = CHECKLIST.flatMap(({ category, items }) => items.map((label) => {
+    const rows = visible.flatMap(({ category, items }) => items.map(({ label }) => {
       const key = itemKey(category, label);
       return {
         shift_id: shift.id, item_key: key, category, label,
@@ -442,16 +541,20 @@ function Checklist({ shift, userId, profileName, onDone }: {
       };
     }));
     await supabase.from("checklist_entries").upsert(rows, { onConflict: "shift_id,item_key" });
+    const storedNotes = vehicle
+      ? `[Ambulanza ${vehicle}]${notes ? " " + notes : ""}`
+      : notes || null;
     await supabase.from("checklist_closures").upsert({
       shift_id: shift.id, km: km ? parseInt(km, 10) : null,
-      fuel: fuel || null, notes: notes || null,
+      fuel: fuel || null, notes: storedNotes,
       closed_by: userId, closed_at: new Date().toISOString(),
     });
     const problems = rows.filter((r) => r.status !== "presente");
     const when = `${fmtDate(shift.shift_date)} ${hhmm(shift.start_time)}–${hhmm(shift.end_time)}`;
+    const mezzo = vehicle ? ` ambulanza ${vehicle}` : "";
     const text = problems.length
-      ? `Checklist ${when} chiusa da ${profileName}: ${problems.map((p) => `${p.label} (${p.status === "manca" ? "MANCA" : "da sostituire"})`).join(", ")}.`
-      : `Checklist ${when} chiusa da ${profileName}: tutto presente.`;
+      ? `Checklist${mezzo} ${when} chiusa da ${profileName}: ${problems.map((p) => `${p.label} (${p.status === "manca" ? "MANCA" : "da sostituire"})`).join(", ")}.`
+      : `Checklist${mezzo} ${when} chiusa da ${profileName}: tutto presente.`;
     await onDone(text);
     setMsg("Checklist chiusa e pubblicata in Bacheca.");
     setBusy(false);
@@ -459,10 +562,25 @@ function Checklist({ shift, userId, profileName, onDone }: {
 
   return (
     <div>
-      {CHECKLIST.map(({ category, items }) => (
+      <label>Ambulanza (ID)</label>
+      <div className="seg">
+        {VEHICLES.map((v) => (
+          <button key={v} type="button"
+            className={vehicle === v ? "on-presente" : ""}
+            onClick={() => setVehicle(vehicle === v ? "" : v)}>
+            {v}
+          </button>
+        ))}
+      </div>
+      <p className="muted">
+        Controllo ambulanza (Allegato A). Tocca solo ciò che manca o va sostituito:
+        alla chiusura il resto viene segnato presente.
+        {vehicle ? ` Le voci non previste sull'ambulanza ${vehicle} sono nascoste.` : ""}
+      </p>
+      {visible.map(({ category, items }) => (
         <div key={category}>
           <h3>{category}</h3>
-          {items.map((label) => {
+          {items.map(({ label }) => {
             const key = itemKey(category, label);
             const status = entries[key]?.status;
             return (
@@ -489,8 +607,8 @@ function Checklist({ shift, userId, profileName, onDone }: {
         <option value="">—</option><option>Pieno</option><option>3/4</option>
         <option>Metà</option><option>1/4</option><option>Riserva</option>
       </select>
-      <label>Note</label>
-      <textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Segnalazioni per chi arriva dopo…" />
+      <label>Note e danni rilevanti</label>
+      <textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Note, danni rilevanti, segnalazioni per chi arriva dopo…" />
       <button className="primary" disabled={busy} onClick={close}>
         {busy ? "Chiusura…" : "Chiudi checklist e pubblica in Bacheca"}
       </button>
