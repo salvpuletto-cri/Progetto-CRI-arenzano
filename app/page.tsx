@@ -19,7 +19,7 @@ const CHECKLIST: { category: string; items: CheckItem[] }[] = [
     { label: "Collari cervicali (rosso/verde - giallo/arancione)" },
     { label: "Salviette di carta" },
     { label: "Guanti taglia S" }, { label: "Guanti taglia M" }, { label: "Guanti taglia L" },
-    { label: "Scatola porta aghi" }, { label: "Ked completo" },
+    { label: "Scatola porta aghi" }, { label: "Ked completo" }, { label: "Aspiratore automatico" },
   ] },
   { category: "Panca", items: [
     { label: "Materassino a depressione con pompetta", notOn: ["94"] },
@@ -46,7 +46,6 @@ const CHECKLIST: { category: string; items: CheckItem[] }[] = [
   { category: "3° cassetto", items: [{ label: "Elettrodi - Gel - Rasoi" }] },
   { category: "Alto sinistra", items: [
     { label: "Canule di aspirazione" },
-    { label: "Aspiratore automatico", notOn: ["94", "99"] },
     { label: "N° 4 soluzioni di fisiologica 0,9% cloruro di sodio e acqua distillata" },
     { label: "N° 12 ghiaccio" }, { label: "N° 6 sacchettini" },
     { label: "N° 2 porta flebo" }, { label: "N° 4 lenzuola" },
