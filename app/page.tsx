@@ -19,7 +19,7 @@ const CHECKLIST: { category: string; items: CheckItem[] }[] = [
     { label: "Collari cervicali (rosso/verde - giallo/arancione)" },
     { label: "Salviette di carta" },
     { label: "Guanti taglia S" }, { label: "Guanti taglia M" }, { label: "Guanti taglia L" },
-    { label: "Scatola porta aghi" }, { label: "Ked completo" }, { label: "Aspiratore automatico" }, { label: "Pedilok" },
+    { label: "Scatola porta aghi" }, { label: "Ked completo" }, { label: "Aspiratore automatico" }, { label: "Pedilok" }, { label: "N° 3 caschetti di protezione" },
   ] },
   { category: "Panca", items: [
     { label: "Materassino a depressione con pompetta", notOn: ["94"] },
