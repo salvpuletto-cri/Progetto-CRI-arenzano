@@ -19,7 +19,7 @@ const CHECKLIST: { category: string; items: CheckItem[] }[] = [
     { label: "Collari cervicali (rosso/verde - giallo/arancione)" },
     { label: "Salviette di carta" },
     { label: "Guanti taglia S" }, { label: "Guanti taglia M" }, { label: "Guanti taglia L" },
-    { label: "Scatola porta aghi" },
+    { label: "Scatola porta aghi" }, { label: "Ked completo" },
   ] },
   { category: "Panca", items: [
     { label: "Materassino a depressione con pompetta", notOn: ["94"] },
@@ -28,7 +28,6 @@ const CHECKLIST: { category: string; items: CheckItem[] }[] = [
   { category: "Sopra porta", items: [
     { label: "Ferma capo (base + 2 lacci + cuscino)" },
     { label: "Ragno" },
-    { label: "Ked completo" },
   ] },
   { category: "Ossigeno e immobilizzazione", items: [
     { label: "Steccobende", notOn: ["94", "96", "98", "99"] },
