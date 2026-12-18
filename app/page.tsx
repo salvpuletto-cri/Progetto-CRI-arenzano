@@ -48,7 +48,7 @@ const CHECKLIST: { category: string; items: CheckItem[] }[] = [
     { label: "Canule di aspirazione" },
     { label: "N° 4 soluzioni di fisiologica 0,9% cloruro di sodio e acqua distillata" },
     { label: "N° 12 ghiaccio" }, { label: "N° 6 sacchettini" },
-    { label: "N° 2 porta flebo" }, { label: "N° 4 lenzuola" },
+    { label: "N° 2 porta flebo" },
   ] },
   { category: "Alto destra", items: [
     { label: "N° 3 cinghie" }, { label: "Nastrocerotto - Selfix" },
@@ -84,6 +84,9 @@ const CHECKLIST: { category: string; items: CheckItem[] }[] = [
     { label: "Interno anteriore: N° 2 teli termici + N° 2 teli sterili" },
     { label: "Interno anteriore: Forbici di Robins" },
     { label: "Tasca esterna: Guanti" },
+  ] },
+  { category: "Vano sopra cabina guida", items: [
+    { label: "N° 4 lenzuola" },
   ] },
   { category: "Cabina guida", items: [
     { label: "Carburante" }, { label: "N° 3 torce antivento + accendino" },
