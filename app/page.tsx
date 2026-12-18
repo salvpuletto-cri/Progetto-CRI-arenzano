@@ -15,7 +15,8 @@ type CheckItem = { label: string; notOn?: string[] };
 const CHECKLIST: { category: string; items: CheckItem[] }[] = [
   { category: "Attrezzatura ambulanza", items: [
     { label: "Barella" }, { label: "Coperta" }, { label: "Sedia", notOn: ["99"] },
-    { label: "Barella a cucchiaio (Scoop)" }, { label: "Tavola spinale" },
+    { label: "Barella a cucchiaio (Scoop)" }, { label: "Borsa accessori Scoop (cinghie e ferma capo)" },
+    { label: "Tavola spinale" },
     { label: "Collari cervicali (rosso/verde - giallo/arancione)" },
     { label: "Salviette di carta" },
     { label: "Guanti taglia S" }, { label: "Guanti taglia M" }, { label: "Guanti taglia L" },
