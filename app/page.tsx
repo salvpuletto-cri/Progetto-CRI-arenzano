@@ -92,7 +92,7 @@ const CHECKLIST: { category: string; items: CheckItem[] }[] = [
     { label: "Mascherine" },
     { label: "Guanti taglia S (cabina)" }, { label: "Guanti taglia M (cabina)" },
     { label: "Guanti taglia L (cabina)" },
-    { label: "Libretto vettura + Tuttocittà" }, { label: "Sapone lavamani" },
+    { label: "Libretto vettura" }, { label: "Sapone lavamani" },
     { label: "Blocco rapportini" }, { label: "N° 2-3 pettorine" },
     { label: "Torcia elettrica (sotto carica)" },
     { label: "Controllo impianto elettrico e luci" }, { label: "Fumogeni" },
