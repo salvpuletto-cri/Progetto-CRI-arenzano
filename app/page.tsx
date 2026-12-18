@@ -20,6 +20,7 @@ const CHECKLIST: { category: string; items: CheckItem[] }[] = [
     { label: "Salviette di carta" },
     { label: "Guanti taglia S" }, { label: "Guanti taglia M" }, { label: "Guanti taglia L" },
     { label: "Scatola porta aghi" }, { label: "Ked completo" }, { label: "Aspiratore automatico" }, { label: "Pedilok" }, { label: "N° 3 caschetti di protezione" },
+    { label: "N° 2 bombolini O2" }, { label: "Pressione bombole O2 (sostituire se < 50 atm)" },
   ] },
   { category: "Panca", items: [
     { label: "Materassino a depressione con pompetta", notOn: ["94"] },
@@ -29,10 +30,12 @@ const CHECKLIST: { category: string; items: CheckItem[] }[] = [
     { label: "Ferma capo (base + 2 lacci + cuscino)" },
     { label: "Ragno" }, { label: "Steccobende" },
   ] },
-  { category: "Ossigeno", items: [
-    { label: "AMBU con reservoir (1 maschera bimbo + 3 adulti)", notOn: ["94", "99"] },
-    { label: "N° 6 mascherine O2 adulto" }, { label: "N° 2 bombolini O2" },
-    { label: "Pressione bombole O2 (sostituire se < 50 atm)" },
+  { category: "Vano alto sinistro anteriore", items: [
+    { label: "AMBU con reservoir (1 maschera bimbo + 3 adulti)" },
+    { label: "N° 6 mascherine O2 adulto" },
+    { label: "N° 4 soluzioni di fisiologica 0,9% cloruro di sodio e acqua distillata" },
+    { label: "N° 12 ghiaccio" }, { label: "N° 6 sacchettini" },
+    { label: "N° 2 porta flebo" },
   ] },
   { category: "1° cassetto", items: [
     { label: "Forbici Robins" }, { label: "Forbici piccole" }, { label: "Tiralingua" },
@@ -45,11 +48,6 @@ const CHECKLIST: { category: string; items: CheckItem[] }[] = [
   ] },
   { category: "3° cassetto", items: [
     { label: "Elettrodi - Gel - Rasoi" }, { label: "Canule di aspirazione" }, { label: "Acqua ossigenata" },
-  ] },
-  { category: "Alto sinistra", items: [
-    { label: "N° 4 soluzioni di fisiologica 0,9% cloruro di sodio e acqua distillata" },
-    { label: "N° 12 ghiaccio" }, { label: "N° 6 sacchettini" },
-    { label: "N° 2 porta flebo" },
   ] },
   { category: "Vano sopra panca", items: [
     { label: "Nastrocerotto - Selfix" },
