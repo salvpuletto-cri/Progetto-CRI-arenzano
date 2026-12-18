@@ -25,7 +25,7 @@ const CHECKLIST: { category: string; items: CheckItem[] }[] = [
   ] },
   { category: "Sopra porta", items: [
     { label: "Ferma capo (base + 2 lacci + cuscino)" },
-    { label: "Ragno (stecco benda braccio e gamba)" },
+    { label: "Ragno" },
     { label: "Ked completo" }, { label: "Telo da trasporto" },
   ] },
   { category: "Ossigeno e immobilizzazione", items: [
