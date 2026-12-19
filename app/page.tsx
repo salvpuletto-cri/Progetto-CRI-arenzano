@@ -75,7 +75,7 @@ const CHECKLIST: { category: string; items: CheckItem[] }[] = [
     { label: "N° 5 mascherine O2 adulti" }, { label: "N° 3 occhialini" },
   ] },
   { category: "Rescue Bag Grande - Rosso", items: [
-    { label: "Fonendo - Sfigmomanometro" }, { label: "Pulsossimetro - Termometro" },
+    { label: "Fonendo - Sfigmomanometro" }, { label: "Pulsossimetro" }, { label: "Termometro" },
   ] },
   { category: "Rescue Bag Grande - Tasche", items: [
     { label: "Interno laterale: N° 5 mascherine O2 pediatriche" },
