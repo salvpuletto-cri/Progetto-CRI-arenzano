@@ -18,7 +18,7 @@ const CHECKLIST: { category: string; items: CheckItem[] }[] = [
     { label: "Barella a cucchiaio (Scoop)" }, { label: "Borsa accessori Scoop (cinghie e ferma capo)" },
     { label: "Tavola spinale" },
     { label: "Collari cervicali (rosso/verde - giallo/arancione)" },
-    { label: "Salviette di carta" },
+    { label: "Rotolo carta" },
     { label: "Guanti taglia S" }, { label: "Guanti taglia M" }, { label: "Guanti taglia L" },
     { label: "Scatola porta aghi" }, { label: "Ked completo" }, { label: "Aspiratore automatico" }, { label: "Pedilok" }, { label: "N° 3 caschetti di protezione" },
     { label: "N° 2 bombolini O2" }, { label: "Pressione bombole O2 (sostituire se < 50 atm)" },
