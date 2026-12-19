@@ -53,7 +53,7 @@ const CHECKLIST: { category: string; items: CheckItem[] }[] = [
   { category: "Vano sopra panca", items: [
     { label: "Nastrocerotto - Selfix" },
     { label: "Garze sterili e non" }, { label: "Scatola cerotti" },
-    { label: "Salviette ammoniaca" }, { label: "N° 3 teli termici" },
+    { label: "N° 3 teli termici" },
     { label: "Sacchetti vomito" }, { label: "Teli sterili" },
     { label: "Set paziente infetto" }, { label: "Set parto" },
     { label: "Set accesso venoso" },
