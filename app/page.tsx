@@ -100,7 +100,8 @@ const CHECKLIST: { category: string; items: CheckItem[] }[] = [
 
 type Profile = { id: string; name: string; phone: string; default_role: string };
 type Shift = { id: string; shift_date: string; start_time: string; end_time: string; kind: string; created_by: string | null };
-type Signup = { id: string; shift_id: string; user_id: string; role: string };
+type Signup = { id: string; shift_id: string; user_id: string; role: string; crew?: number };
+type ShiftCrew = { shift_id: string; crew: number; vehicle: string | null };
 type Activity = { id: string; message: string; created_at: string };
 type Entry = { item_key: string; category: string; label: string; status: string; note: string | null };
 
@@ -121,6 +122,7 @@ export default function Home() {
   const [tab, setTab] = useState<"turni" | "bacheca" | "account">("turni");
   const [shifts, setShifts] = useState<Shift[]>([]);
   const [signups, setSignups] = useState<Signup[]>([]);
+  const [shiftCrews, setShiftCrews] = useState<ShiftCrew[]>([]);
   const [profiles, setProfiles] = useState<Record<string, Profile>>({});
   const [activity, setActivity] = useState<Activity[]>([]);
   const [openChecklist, setOpenChecklist] = useState<string | null>(null);
@@ -138,14 +140,16 @@ export default function Home() {
 
   const loadAll = useCallback(async () => {
     const today = new Date().toISOString().slice(0, 10);
-    const [sh, si, pr, ac] = await Promise.all([
+    const [sh, si, sc, pr, ac] = await Promise.all([
       supabase.from("shifts").select("*").gte("shift_date", today).order("shift_date").order("start_time").limit(200),
       supabase.from("signups").select("*"),
+      supabase.from("shift_crews").select("*"),
       supabase.from("profiles").select("*"),
       supabase.from("activity").select("*").order("created_at", { ascending: false }).limit(60),
     ]);
     if (sh.data) setShifts(sh.data as Shift[]);
     if (si.data) setSignups(si.data as Signup[]);
+    if (sc.data) setShiftCrews(sc.data as ShiftCrew[]);
     if (pr.data) setProfiles(Object.fromEntries((pr.data as Profile[]).map((p) => [p.id, p])));
     if (ac.data) setActivity(ac.data as Activity[]);
   }, []);
@@ -265,13 +269,13 @@ export default function Home() {
     setBusy(false);
   }
 
-  async function signup(shift: Shift, chosenRole: string) {
+  async function signup(shift: Shift, chosenRole: string, crew: number) {
     if (!user || !profile) return; setError("");
     const { error } = await supabase.from("signups")
-      .insert({ shift_id: shift.id, user_id: user.id, role: chosenRole });
+      .insert({ shift_id: shift.id, user_id: user.id, role: chosenRole, crew });
     if (error) { setError("Posto già preso o sei già iscritto a questo turno."); return; }
     await postActivity(
-      `${profile.name} si è segnato come ${chosenRole} il ${fmtDate(shift.shift_date)} ${hhmm(shift.start_time)}–${hhmm(shift.end_time)}.`,
+      `${profile.name} si è segnato come ${chosenRole} (Equipaggio ${crew}) il ${fmtDate(shift.shift_date)} ${hhmm(shift.start_time)}–${hhmm(shift.end_time)}.`,
       shift.id
     );
     await loadAll();
@@ -282,7 +286,7 @@ export default function Home() {
     const { error } = await supabase.from("signups").delete().eq("id", s.id);
     if (error) { setError(error.message); return; }
     await postActivity(
-      `${profile.name} si è cancellato dal turno ${fmtDate(shift.shift_date)} ${hhmm(shift.start_time)}–${hhmm(shift.end_time)} (${s.role}): posto libero.`,
+      `${profile.name} si è cancellato dal turno ${fmtDate(shift.shift_date)} ${hhmm(shift.start_time)}–${hhmm(shift.end_time)} (Equipaggio ${s.crew ?? 1}, ${s.role}): posto libero.`,
       shift.id
     );
     await loadAll();
@@ -293,6 +297,66 @@ export default function Home() {
     for (const s of signups) map.set(s.shift_id, [...(map.get(s.shift_id) ?? []), s]);
     return map;
   }, [signups]);
+
+  const crewOf = (shiftId: string, crew: number) =>
+    shiftCrews.find((c) => c.shift_id === shiftId && c.crew === crew);
+  const hasSecondCrew = (shift: Shift) =>
+    !!crewOf(shift.id, 2) || (byShift.get(shift.id) ?? []).some((s) => (s.crew ?? 1) === 2);
+
+  // Ambulanze già in uso: altro equipaggio dello stesso turno o turno sovrapposto.
+  function busyVehicles(shift: Shift, crew: number) {
+    const busy = new Set<string>();
+    for (const c of shiftCrews) {
+      if (!c.vehicle) continue;
+      if (c.shift_id === shift.id && c.crew === crew) continue;
+      const other = shifts.find((x) => x.id === c.shift_id);
+      if (!other) continue;
+      const overlaps = other.shift_date === shift.shift_date &&
+        other.start_time < shift.end_time && shift.start_time < other.end_time;
+      if (overlaps) busy.add(c.vehicle);
+    }
+    return busy;
+  }
+
+  async function setCrewVehicle(shift: Shift, crew: number, vehicle: string) {
+    if (!user) return; setError("");
+    const current = crewOf(shift.id, crew)?.vehicle ?? "";
+    const next = current === vehicle ? null : vehicle;
+    if (next && busyVehicles(shift, crew).has(next)) {
+      setError(`Ambulanza ${next} già in uso in questo orario: non è disponibile.`);
+      return;
+    }
+    const { error } = await supabase.from("shift_crews").upsert(
+      { shift_id: shift.id, crew, vehicle: next, created_by: user.id },
+      { onConflict: "shift_id,crew" }
+    );
+    if (error) { setError("Ambulanza già assegnata a un altro equipaggio di questo turno."); return; }
+    await loadAll();
+  }
+
+  async function addSecondCrew(shift: Shift) {
+    if (!user || !profile) return; setError("");
+    const { error } = await supabase.from("shift_crews")
+      .insert({ shift_id: shift.id, crew: 2, vehicle: null, created_by: user.id });
+    if (error) { setError(error.message); return; }
+    await postActivity(
+      `${profile.name} ha aggiunto il secondo equipaggio il ${fmtDate(shift.shift_date)} ${hhmm(shift.start_time)}–${hhmm(shift.end_time)}.`,
+      shift.id
+    );
+    await loadAll();
+  }
+
+  async function removeSecondCrew(shift: Shift) {
+    if (!profile) return; setError("");
+    const { error } = await supabase.from("shift_crews")
+      .delete().eq("shift_id", shift.id).eq("crew", 2);
+    if (error) { setError(error.message); return; }
+    await postActivity(
+      `${profile.name} ha tolto il secondo equipaggio il ${fmtDate(shift.shift_date)} ${hhmm(shift.start_time)}–${hhmm(shift.end_time)}.`,
+      shift.id
+    );
+    await loadAll();
+  }
 
   if (!supabaseConfigured) {
     return (
@@ -407,36 +471,73 @@ export default function Home() {
           {shifts.map((shift) => {
             const list = byShift.get(shift.id) ?? [];
             const mine = list.find((s) => s.user_id === user.id);
+            const crews = hasSecondCrew(shift) ? [1, 2] : [1];
             return (
               <div className="card" key={shift.id}>
                 <span className="badge">{shift.kind}</span>
                 <h2 style={{ textTransform: "capitalize", marginTop: 8 }}>{fmtDate(shift.shift_date)}</h2>
                 <p className="muted">{hhmm(shift.start_time)} – {hhmm(shift.end_time)}</p>
-                {ROLES.map((r) => {
-                  const s = list.find((x) => x.role === r);
+                {crews.map((crew) => {
+                  const crewList = list.filter((x) => (x.crew ?? 1) === crew);
+                  const vehicle = crewOf(shift.id, crew)?.vehicle ?? "";
+                  const busy = busyVehicles(shift, crew);
+                  const checkKey = `${shift.id}:${crew}`;
                   return (
-                    <div className="slot" key={r}>
-                      <div>
-                        <div className="role">{r}</div>
-                        {s
-                          ? <div className="muted">{profiles[s.user_id]?.name ?? "Volontario"}{profiles[s.user_id]?.phone ? ` · ${profiles[s.user_id].phone}` : ""}</div>
-                          : <div className="free">Posto libero</div>}
+                    <div key={crew}>
+                      <h3>Equipaggio {crew}{vehicle ? ` · Ambulanza ${vehicle}` : ""}</h3>
+                      <label>Ambulanza</label>
+                      <div className="seg">
+                        {VEHICLES.map((v) => {
+                          const unavailable = busy.has(v) && vehicle !== v;
+                          return (
+                            <button key={v} type="button" disabled={unavailable}
+                              className={vehicle === v ? "on-presente" : ""}
+                              onClick={() => setCrewVehicle(shift, crew, v)}>
+                              {v}{unavailable ? " (in uso)" : ""}
+                            </button>
+                          );
+                        })}
                       </div>
-                      {s?.user_id === user.id
-                        ? <button className="ghost small" onClick={() => cancelSignup(shift, s)}>Cancellami</button>
-                        : !s && !mine
-                          ? <button className="ghost small" onClick={() => signup(shift, r)}>Segnami</button>
-                          : null}
+                      {ROLES.map((r) => {
+                        const s = crewList.find((x) => x.role === r);
+                        return (
+                          <div className="slot" key={r}>
+                            <div>
+                              <div className="role">{r}</div>
+                              {s
+                                ? <div className="muted">{profiles[s.user_id]?.name ?? "Volontario"}{profiles[s.user_id]?.phone ? ` · ${profiles[s.user_id].phone}` : ""}</div>
+                                : <div className="free">Posto libero</div>}
+                            </div>
+                            {s?.user_id === user.id
+                              ? <button className="ghost small" onClick={() => cancelSignup(shift, s)}>Cancellami</button>
+                              : !s && !mine
+                                ? <button className="ghost small" onClick={() => signup(shift, r, crew)}>Segnami</button>
+                                : null}
+                          </div>
+                        );
+                      })}
+                      <button className="ghost" style={{ width: "100%", marginTop: 12 }}
+                        onClick={() => setOpenChecklist(openChecklist === checkKey ? null : checkKey)}>
+                        {openChecklist === checkKey ? `Chiudi checklist Equipaggio ${crew}` : `Checklist Equipaggio ${crew}${vehicle ? ` · ambulanza ${vehicle}` : ""}`}
+                      </button>
+                      {openChecklist === checkKey && (
+                        <Checklist shift={shift} crew={crew} vehicle={vehicle} userId={user.id} profileName={profile.name}
+                          onDone={async (msg) => { await postActivity(msg, shift.id); await loadAll(); }} />
+                      )}
+                      {crew === 2 && crewList.length === 0 && (
+                        <button className="ghost small" style={{ marginTop: 8 }}
+                          onClick={() => removeSecondCrew(shift)}>
+                          Togli secondo equipaggio
+                        </button>
+                      )}
                     </div>
                   );
                 })}
-                <button className="ghost" style={{ width: "100%", marginTop: 12 }}
-                  onClick={() => setOpenChecklist(openChecklist === shift.id ? null : shift.id)}>
-                  {openChecklist === shift.id ? "Chiudi checklist ambulanza" : "Checklist ambulanza"}
-                </button>
-                {openChecklist === shift.id && (
-                  <Checklist shift={shift} userId={user.id} profileName={profile.name}
-                    onDone={async (msg) => { await postActivity(msg, shift.id); await loadAll(); }} />
+                {!hasSecondCrew(shift) && (
+                  <button className="ghost" style={{ width: "100%", marginTop: 12 }}
+                    onClick={() => addSecondCrew(shift)}>
+                    Aggiungi secondo equipaggio
+                  </button>
                 )}
               </div>
             );
@@ -479,11 +580,11 @@ export default function Home() {
   );
 }
 
-function Checklist({ shift, userId, profileName, onDone }: {
-  shift: Shift; userId: string; profileName: string; onDone: (msg: string) => Promise<void>;
+function Checklist({ shift, crew, vehicle, userId, profileName, onDone }: {
+  shift: Shift; crew: number; vehicle: string; userId: string; profileName: string;
+  onDone: (msg: string) => Promise<void>;
 }) {
   const [entries, setEntries] = useState<Record<string, Entry>>({});
-  const [vehicle, setVehicle] = useState("");
   const [km, setKm] = useState("");
   const [fuel, setFuel] = useState("");
   const [notes, setNotes] = useState("");
@@ -500,18 +601,18 @@ function Checklist({ shift, userId, profileName, onDone }: {
 
   useEffect(() => {
     (async () => {
-      const { data } = await supabase.from("checklist_entries").select("*").eq("shift_id", shift.id);
+      const { data } = await supabase.from("checklist_entries").select("*")
+        .eq("shift_id", shift.id).eq("crew", crew);
       if (data) setEntries(Object.fromEntries((data as Entry[]).map((e) => [e.item_key, e])));
       const { data: closure } = await supabase.from("checklist_closures")
-        .select("*").eq("shift_id", shift.id).maybeSingle();
+        .select("*").eq("shift_id", shift.id).eq("crew", crew).maybeSingle();
       if (closure) {
         setKm(closure.km?.toString() ?? ""); setFuel(closure.fuel ?? "");
         const m = (closure.notes ?? "").match(/^\[Ambulanza (\d+)\]\s*/);
-        if (m) { setVehicle(m[1]); setNotes((closure.notes ?? "").slice(m[0].length)); }
-        else setNotes(closure.notes ?? "");
+        setNotes(m ? (closure.notes ?? "").slice(m[0].length) : (closure.notes ?? ""));
       }
     })();
-  }, [shift.id]);
+  }, [shift.id, crew]);
 
   async function setStatus(category: string, label: string, status: string) {
     const key = itemKey(category, label);
@@ -519,8 +620,8 @@ function Checklist({ shift, userId, profileName, onDone }: {
     const entry: Entry = { item_key: key, category, label, status, note: prev?.note ?? null };
     setEntries((s) => ({ ...s, [key]: entry }));
     await supabase.from("checklist_entries").upsert(
-      { shift_id: shift.id, ...entry, updated_by: userId, updated_at: new Date().toISOString() },
-      { onConflict: "shift_id,item_key" }
+      { shift_id: shift.id, crew, ...entry, updated_by: userId, updated_at: new Date().toISOString() },
+      { onConflict: "shift_id,crew,item_key" }
     );
   }
 
@@ -530,27 +631,27 @@ function Checklist({ shift, userId, profileName, onDone }: {
     const rows = visible.flatMap(({ category, items }) => items.map(({ label }) => {
       const key = itemKey(category, label);
       return {
-        shift_id: shift.id, item_key: key, category, label,
+        shift_id: shift.id, crew, item_key: key, category, label,
         status: entries[key]?.status ?? "presente",
         note: entries[key]?.note ?? null, updated_by: userId,
         updated_at: new Date().toISOString(),
       };
     }));
-    await supabase.from("checklist_entries").upsert(rows, { onConflict: "shift_id,item_key" });
+    await supabase.from("checklist_entries").upsert(rows, { onConflict: "shift_id,crew,item_key" });
     const storedNotes = vehicle
       ? `[Ambulanza ${vehicle}]${notes ? " " + notes : ""}`
       : notes || null;
     await supabase.from("checklist_closures").upsert({
-      shift_id: shift.id, km: km ? parseInt(km, 10) : null,
+      shift_id: shift.id, crew, km: km ? parseInt(km, 10) : null,
       fuel: fuel || null, notes: storedNotes,
       closed_by: userId, closed_at: new Date().toISOString(),
-    });
+    }, { onConflict: "shift_id,crew" });
     const problems = rows.filter((r) => r.status !== "presente");
     const when = `${fmtDate(shift.shift_date)} ${hhmm(shift.start_time)}–${hhmm(shift.end_time)}`;
-    const mezzo = vehicle ? ` ambulanza ${vehicle}` : "";
+    const mezzo = vehicle ? `, ambulanza ${vehicle}` : "";
     const text = problems.length
-      ? `Checklist${mezzo} ${when} chiusa da ${profileName}: ${problems.map((p) => `${p.label} (${p.status === "manca" ? "MANCA" : "da sostituire"})`).join(", ")}.`
-      : `Checklist${mezzo} ${when} chiusa da ${profileName}: tutto presente.`;
+      ? `Checklist Equipaggio ${crew}${mezzo} ${when} chiusa da ${profileName}: ${problems.map((p) => `${p.label} (${p.status === "manca" ? "MANCA" : "da sostituire"})`).join(", ")}.`
+      : `Checklist Equipaggio ${crew}${mezzo} ${when} chiusa da ${profileName}: tutto presente.`;
     await onDone(text);
     setMsg("Checklist chiusa e pubblicata in Bacheca.");
     setBusy(false);
@@ -558,16 +659,11 @@ function Checklist({ shift, userId, profileName, onDone }: {
 
   return (
     <div>
-      <label>Ambulanza (ID)</label>
-      <div className="seg">
-        {VEHICLES.map((v) => (
-          <button key={v} type="button"
-            className={vehicle === v ? "on-presente" : ""}
-            onClick={() => setVehicle(vehicle === v ? "" : v)}>
-            {v}
-          </button>
-        ))}
-      </div>
+      <p className="muted">
+        {vehicle
+          ? `Checklist Equipaggio ${crew} · ambulanza ${vehicle}`
+          : `Checklist Equipaggio ${crew} · scegli l'ambulanza qui sopra prima di chiudere`}
+      </p>
       {visible.map(({ category, items }) => (
         <div key={category}>
           <h3>{category}</h3>
