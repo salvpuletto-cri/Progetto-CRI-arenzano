@@ -137,6 +137,12 @@ function groupEntries(entries: Entry[]) {
 const itemKey = (category: string, label: string) =>
   `${category}::${label}`.toLowerCase().replace(/\s+/g, "-");
 
+// Voci della checklist attuale: l'archivio e il PDF mostrano solo queste,
+// così le sezioni eliminate in passato non ricompaiono dai vecchi salvataggi.
+const CURRENT_KEYS = new Set(
+  CHECKLIST.flatMap(({ category, items }) => items.map(({ label }) => itemKey(category, label)))
+);
+
 function fmtDate(iso: string) {
   return new Date(iso + "T12:00:00").toLocaleDateString("it-IT", {
     weekday: "long", day: "numeric", month: "long",
@@ -273,7 +279,7 @@ export default function Home() {
     if (c.fuel) line(`Carburante: ${c.fuel}`);
     if (notes) line(`Note: ${notes}`);
     y += 3;
-    for (const { category, items } of groupEntries(entries.filter((e) => e.item_key !== "firma"))) {
+    for (const { category, items } of groupEntries(entries.filter((e) => e.item_key !== "firma" && CURRENT_KEYS.has(e.item_key)))) {
       line(category, 13, true, 7);
       for (const e of items) line(`- ${e.label}: ${statusLabel(e.status)}${e.note ? ` (${e.note})` : ""}`, 11, e.status !== "presente", 5.5);
       y += 3;
@@ -673,7 +679,7 @@ export default function Home() {
               const { vehicle, notes } = parseClosureNotes(c.notes);
               const key = `${c.shift_id}:${c.crew}`;
               const firma = openArchive === key ? archiveEntries.find((e) => e.item_key === "firma") : undefined;
-              const visibleEntries = archiveEntries.filter((e) => e.item_key !== "firma");
+              const visibleEntries = archiveEntries.filter((e) => e.item_key !== "firma" && CURRENT_KEYS.has(e.item_key));
               const problems = openArchive === key ? visibleEntries.filter((e) => e.status !== "presente") : [];
               return (
                 <div className="activity-item" key={key}>
@@ -804,6 +810,16 @@ function Checklist({ shift, crew, vehicle, userId, profileName, onDone }: {
       };
     }));
     await supabase.from("checklist_entries").upsert(rows, { onConflict: "shift_id,crew,item_key" });
+    // Pulizia: via le voci di vecchie versioni della checklist rimaste salvate
+    const keep = new Set(rows.map((r) => r.item_key));
+    const { data: existing } = await supabase.from("checklist_entries").select("item_key")
+      .eq("shift_id", shift.id).eq("crew", crew);
+    const stale = (existing ?? []).map((e: { item_key: string }) => e.item_key)
+      .filter((k: string) => k !== "firma" && !keep.has(k));
+    if (stale.length) {
+      await supabase.from("checklist_entries").delete()
+        .eq("shift_id", shift.id).eq("crew", crew).in("item_key", stale);
+    }
     await supabase.from("checklist_entries").upsert({
       shift_id: shift.id, crew, item_key: "firma", category: "Firma",
       label: profileName, status: "presente", note: null,
