@@ -65,8 +65,7 @@ const CHECKLIST: { category: string; items: CheckItem[] }[] = [
     { label: "Set reimpianto" },
   ] },
   { category: "DAE", items: [
-    { label: "Indicatore di stato" }, { label: "N° 2 AMBU" },
-    { label: "N° 1 batteria di scorta" },
+    { label: "Indicatore di stato" }, { label: "N° 1 AMBU" },
     { label: "Tasca interna: rasoi" }, { label: "Tasca interna: garze" },
     { label: "Tasca interna: piastre di ricambio" },
     { label: "Tasca interna: piastre pediatriche" },
