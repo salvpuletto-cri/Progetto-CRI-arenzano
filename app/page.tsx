@@ -66,9 +66,7 @@ const CHECKLIST: { category: string; items: CheckItem[] }[] = [
   ] },
   { category: "DAE", items: [
     { label: "Indicatore di stato" }, { label: "N° 1 AMBU" },
-    { label: "Tasca interna: rasoi" }, { label: "Tasca interna: garze" },
-    { label: "Tasca interna: piastre di ricambio" },
-    { label: "Tasca interna: piastre pediatriche" },
+    { label: "Tasca interna: rasoi, garze, piastre di ricambio, piastre pediatriche" },
   ] },
   { category: "Rescue Bag Grande - Verde", items: [
     { label: "AMBU con reservoir n°3 masch. pediatriche n°3 masch. adulto" },
