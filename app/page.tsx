@@ -45,7 +45,6 @@ const CHECKLIST: { category: string; items: CheckItem[] }[] = [
     { label: "Pocket mask" },
   ] },
   { category: "2° cassetto", items: [
-    { label: "N° 2 masch. O2 pediatriche" },
     { label: "Mascherine adulti" }, { label: "N° 3 occhialini per l'ossigeno" },
     { label: "N° 3 maschere ossigeno adulti" },
     { label: "N° 3 maschere ossigeno pediatriche" },
