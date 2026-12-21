@@ -110,6 +110,29 @@ type Signup = { id: string; shift_id: string; user_id: string; role: string; cre
 type ShiftCrew = { shift_id: string; crew: number; vehicle: string | null };
 type Activity = { id: string; message: string; created_at: string };
 type Entry = { item_key: string; category: string; label: string; status: string; note: string | null };
+type Closure = {
+  shift_id: string; crew: number; km: number | null; fuel: string | null;
+  notes: string | null; closed_by: string | null; closed_at: string;
+};
+
+const statusLabel = (st: string) =>
+  st === "presente" ? "Presente" : st === "manca" ? "MANCA" : st === "sostituire" ? "Da sostituire" : st;
+
+function parseClosureNotes(notes: string | null) {
+  const m = (notes ?? "").match(/^\[Ambulanza (\d+)\]\s*/);
+  return {
+    vehicle: m ? m[1] : "",
+    notes: m ? (notes ?? "").slice(m[0].length) : (notes ?? ""),
+  };
+}
+
+function groupEntries(entries: Entry[]) {
+  const order = CHECKLIST.map((c) => c.category);
+  const cats = [...new Set(entries.map((e) => e.category))].sort(
+    (a, b) => (order.indexOf(a) === -1 ? 999 : order.indexOf(a)) - (order.indexOf(b) === -1 ? 999 : order.indexOf(b))
+  );
+  return cats.map((category) => ({ category, items: entries.filter((e) => e.category === category) }));
+}
 
 const itemKey = (category: string, label: string) =>
   `${category}::${label}`.toLowerCase().replace(/\s+/g, "-");
@@ -125,13 +148,18 @@ export default function Home() {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState<"turni" | "bacheca" | "account">("turni");
+  const [tab, setTab] = useState<"turni" | "bacheca" | "archivio" | "account">("turni");
   const [shifts, setShifts] = useState<Shift[]>([]);
   const [signups, setSignups] = useState<Signup[]>([]);
   const [shiftCrews, setShiftCrews] = useState<ShiftCrew[]>([]);
   const [profiles, setProfiles] = useState<Record<string, Profile>>({});
   const [activity, setActivity] = useState<Activity[]>([]);
   const [openChecklist, setOpenChecklist] = useState<string | null>(null);
+  const [archive, setArchive] = useState<Closure[]>([]);
+  const [archiveShifts, setArchiveShifts] = useState<Record<string, Shift>>({});
+  const [openArchive, setOpenArchive] = useState<string | null>(null);
+  const [archiveEntries, setArchiveEntries] = useState<Entry[]>([]);
+  const [archiveBusy, setArchiveBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
@@ -193,6 +221,66 @@ export default function Home() {
     });
     return () => sub.subscription.unsubscribe();
   }, [loadAll, loadProfile]);
+
+  async function loadArchive() {
+    setArchiveBusy(true);
+    const { data } = await supabase.from("checklist_closures").select("*")
+      .order("closed_at", { ascending: false }).limit(100);
+    const closures = (data ?? []) as Closure[];
+    setArchive(closures);
+    const ids = [...new Set(closures.map((c) => c.shift_id))];
+    if (ids.length) {
+      const { data: sh } = await supabase.from("shifts").select("*").in("id", ids);
+      if (sh) setArchiveShifts(Object.fromEntries((sh as Shift[]).map((x) => [x.id, x])));
+    }
+    setArchiveBusy(false);
+  }
+
+  async function openArchiveDetail(c: Closure) {
+    const key = `${c.shift_id}:${c.crew}`;
+    if (openArchive === key) { setOpenArchive(null); return; }
+    setOpenArchive(key); setArchiveEntries([]);
+    const { data } = await supabase.from("checklist_entries").select("*")
+      .eq("shift_id", c.shift_id).eq("crew", c.crew);
+    setArchiveEntries((data ?? []) as Entry[]);
+  }
+
+  async function downloadPdf(c: Closure) {
+    const shift = archiveShifts[c.shift_id];
+    let entries = archiveEntries;
+    if (openArchive !== `${c.shift_id}:${c.crew}` || entries.length === 0) {
+      const { data } = await supabase.from("checklist_entries").select("*")
+        .eq("shift_id", c.shift_id).eq("crew", c.crew);
+      entries = (data ?? []) as Entry[];
+    }
+    const { vehicle, notes } = parseClosureNotes(c.notes);
+    const { jsPDF } = await import("jspdf");
+    const doc = new jsPDF({ unit: "mm", format: "a4" });
+    let y = 16;
+    const line = (text: string, size = 11, bold = false, gap = 6) => {
+      doc.setFont("helvetica", bold ? "bold" : "normal");
+      doc.setFontSize(size);
+      for (const part of doc.splitTextToSize(text, 180) as string[]) {
+        if (y > 282) { doc.addPage(); y = 16; }
+        doc.text(part, 15, y); y += gap;
+      }
+    };
+    line("Checklist ambulanza - Turni 118 Croce Rossa", 16, true, 8);
+    if (shift) line(`Turno: ${fmtDate(shift.shift_date)} ${hhmm(shift.start_time)}-${hhmm(shift.end_time)}`, 12, true);
+    line(`Equipaggio ${c.crew}${vehicle ? ` - Ambulanza ${vehicle}` : ""}`);
+    line(`Chiusa da ${c.closed_by ? profiles[c.closed_by]?.name ?? "Volontario" : "Volontario"} il ${new Date(c.closed_at).toLocaleString("it-IT")}`);
+    if (c.km != null) line(`Chilometri ambulanza: ${c.km}`);
+    if (c.fuel) line(`Carburante: ${c.fuel}`);
+    if (notes) line(`Note: ${notes}`);
+    y += 3;
+    for (const { category, items } of groupEntries(entries)) {
+      line(category, 13, true, 7);
+      for (const e of items) line(`- ${e.label}: ${statusLabel(e.status)}${e.note ? ` (${e.note})` : ""}`, 11, e.status !== "presente", 5.5);
+      y += 3;
+    }
+    const datePart = shift?.shift_date ?? c.closed_at.slice(0, 10);
+    doc.save(`checklist-${datePart}-equipaggio${c.crew}${vehicle ? `-ambulanza${vehicle}` : ""}.pdf`);
+  }
 
   async function postActivity(message: string, shiftId?: string) {
     if (!user) return;
@@ -457,6 +545,7 @@ export default function Home() {
         <div className="tabs">
           <button className={tab === "turni" ? "active" : ""} onClick={() => setTab("turni")}>Turni</button>
           <button className={tab === "bacheca" ? "active" : ""} onClick={() => setTab("bacheca")}>Bacheca</button>
+          <button className={tab === "archivio" ? "active" : ""} onClick={() => { setTab("archivio"); loadArchive(); }}>Archivio</button>
           <button className={tab === "account" ? "active" : ""} onClick={() => { setName(profile.name); setPhone(profile.phone); setRole(profile.default_role); setTab("account"); }}>Account</button>
         </div>
         {error && <div className="err">{error}</div>}
@@ -564,6 +653,59 @@ export default function Home() {
           </div>
         )}
 
+        {tab === "archivio" && (
+          <div className="card">
+            <h2>Checklist archiviate</h2>
+            <p className="muted">Ogni checklist chiusa resta salvata qui: aprila per consultarla o scaricala in PDF.</p>
+            {archiveBusy && <p className="muted">Caricamento…</p>}
+            {!archiveBusy && archive.length === 0 && <p className="muted">Ancora nessuna checklist chiusa.</p>}
+            {archive.map((c) => {
+              const shift = archiveShifts[c.shift_id];
+              const { vehicle, notes } = parseClosureNotes(c.notes);
+              const key = `${c.shift_id}:${c.crew}`;
+              const problems = openArchive === key ? archiveEntries.filter((e) => e.status !== "presente") : [];
+              return (
+                <div className="activity-item" key={key}>
+                  <div style={{ fontWeight: 600 }}>
+                    {shift ? `${fmtDate(shift.shift_date)} ${hhmm(shift.start_time)}–${hhmm(shift.end_time)}` : "Turno"}
+                    {` · Equipaggio ${c.crew}${vehicle ? ` · Ambulanza ${vehicle}` : ""}`}
+                  </div>
+                  <time>
+                    Chiusa da {c.closed_by ? profiles[c.closed_by]?.name ?? "Volontario" : "Volontario"} il {new Date(c.closed_at).toLocaleString("it-IT")}
+                    {c.km != null ? ` · km ${c.km}` : ""}{c.fuel ? ` · carburante ${c.fuel}` : ""}
+                  </time>
+                  {notes && <div>{notes}</div>}
+                  <div className="row" style={{ marginTop: 8 }}>
+                    <button className="ghost small" onClick={() => openArchiveDetail(c)}>
+                      {openArchive === key ? "Chiudi" : "Consulta"}
+                    </button>
+                    <button className="ghost small" onClick={() => downloadPdf(c)}>Scarica PDF</button>
+                  </div>
+                  {openArchive === key && (
+                    <div style={{ marginTop: 10 }}>
+                      {archiveEntries.length === 0 && <p className="muted">Caricamento voci…</p>}
+                      {problems.length > 0 && (
+                        <p><strong>Problemi segnalati:</strong> {problems.map((e) => `${e.label} (${statusLabel(e.status)})`).join(", ")}</p>
+                      )}
+                      {groupEntries(archiveEntries).map(({ category, items }) => (
+                        <div key={category}>
+                          <h3>{category}</h3>
+                          {items.map((e) => (
+                            <div key={e.item_key} style={{ display: "flex", justifyContent: "space-between", gap: 12, padding: "3px 0" }}>
+                              <span>{e.label}{e.note ? ` (${e.note})` : ""}</span>
+                              <strong>{statusLabel(e.status)}</strong>
+                            </div>
+                          ))}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+
         {tab === "account" && (
           <div className="card">
             <h2>Il mio account</h2>
@@ -659,7 +801,7 @@ function Checklist({ shift, crew, vehicle, userId, profileName, onDone }: {
       ? `Checklist Equipaggio ${crew}${mezzo} ${when} chiusa da ${profileName}: ${problems.map((p) => `${p.label} (${p.status === "manca" ? "MANCA" : "da sostituire"})`).join(", ")}.`
       : `Checklist Equipaggio ${crew}${mezzo} ${when} chiusa da ${profileName}: tutto presente.`;
     await onDone(text);
-    setMsg("Checklist chiusa e pubblicata in Bacheca.");
+    setMsg("Checklist chiusa, pubblicata in Bacheca e archiviata: la trovi nella scheda Archivio, anche in PDF.");
     setBusy(false);
   }
 
@@ -703,7 +845,7 @@ function Checklist({ shift, crew, vehicle, userId, profileName, onDone }: {
       <label>Note e danni rilevanti</label>
       <textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Note, danni rilevanti, segnalazioni per chi arriva dopo…" />
       <button className="primary" disabled={busy} onClick={close}>
-        {busy ? "Chiusura…" : "Chiudi checklist e pubblica in Bacheca"}
+        {busy ? "Chiusura…" : "Chiudi checklist, pubblica e archivia"}
       </button>
       {msg && <div className="ok">{msg}</div>}
     </div>
