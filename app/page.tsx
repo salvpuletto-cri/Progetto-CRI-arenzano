@@ -273,10 +273,19 @@ export default function Home() {
     if (c.fuel) line(`Carburante: ${c.fuel}`);
     if (notes) line(`Note: ${notes}`);
     y += 3;
-    for (const { category, items } of groupEntries(entries)) {
+    for (const { category, items } of groupEntries(entries.filter((e) => e.item_key !== "firma"))) {
       line(category, 13, true, 7);
       for (const e of items) line(`- ${e.label}: ${statusLabel(e.status)}${e.note ? ` (${e.note})` : ""}`, 11, e.status !== "presente", 5.5);
       y += 3;
+    }
+    const firma = entries.find((e) => e.item_key === "firma") ?? (c.closed_by ? { label: profiles[c.closed_by]?.name ?? "Volontario" } : undefined);
+    if (firma) {
+      y += 6;
+      if (y > 262) { doc.addPage(); y = 16; }
+      doc.setFont("times", "normal"); doc.setFontSize(11);
+      doc.text("Firma", 195, y, { align: "right" }); y += 10;
+      doc.setFont("times", "italic"); doc.setFontSize(24);
+      doc.text(firma.label, 195, y, { align: "right" }); y += 8;
     }
     const datePart = shift?.shift_date ?? c.closed_at.slice(0, 10);
     doc.save(`checklist-${datePart}-equipaggio${c.crew}${vehicle ? `-ambulanza${vehicle}` : ""}.pdf`);
@@ -663,7 +672,9 @@ export default function Home() {
               const shift = archiveShifts[c.shift_id];
               const { vehicle, notes } = parseClosureNotes(c.notes);
               const key = `${c.shift_id}:${c.crew}`;
-              const problems = openArchive === key ? archiveEntries.filter((e) => e.status !== "presente") : [];
+              const firma = openArchive === key ? archiveEntries.find((e) => e.item_key === "firma") : undefined;
+              const visibleEntries = archiveEntries.filter((e) => e.item_key !== "firma");
+              const problems = openArchive === key ? visibleEntries.filter((e) => e.status !== "presente") : [];
               return (
                 <div className="activity-item" key={key}>
                   <div style={{ fontWeight: 600 }}>
@@ -684,10 +695,16 @@ export default function Home() {
                   {openArchive === key && (
                     <div style={{ marginTop: 10 }}>
                       {archiveEntries.length === 0 && <p className="muted">Caricamento voci…</p>}
+                      {(firma || c.closed_by) && (
+                        <div style={{ margin: "14px 0 4px", textAlign: "right" }}>
+                          <div className="muted">Firma</div>
+                          <div style={{ fontFamily: "'Snell Roundhand','Brush Script MT','Segoe Script',cursive", fontStyle: "italic", fontSize: 34, lineHeight: 1.2 }}>{firma?.label ?? profiles[c.closed_by ?? ""]?.name ?? "Volontario"}</div>
+                        </div>
+                      )}
                       {problems.length > 0 && (
                         <p><strong>Problemi segnalati:</strong> {problems.map((e) => `${e.label} (${statusLabel(e.status)})`).join(", ")}</p>
                       )}
-                      {groupEntries(archiveEntries).map(({ category, items }) => (
+                      {groupEntries(visibleEntries).map(({ category, items }) => (
                         <div key={category}>
                           <h3>{category}</h3>
                           {items.map((e) => (
@@ -739,6 +756,7 @@ function Checklist({ shift, crew, vehicle, userId, profileName, onDone }: {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
 
+
   // Voci applicabili all'ambulanza scelta (sul foglio: "NO" = non presente su quel mezzo)
   const visible = CHECKLIST
     .map(({ category, items }) => ({
@@ -786,6 +804,11 @@ function Checklist({ shift, crew, vehicle, userId, profileName, onDone }: {
       };
     }));
     await supabase.from("checklist_entries").upsert(rows, { onConflict: "shift_id,crew,item_key" });
+    await supabase.from("checklist_entries").upsert({
+      shift_id: shift.id, crew, item_key: "firma", category: "Firma",
+      label: profileName, status: "presente", note: null,
+      updated_by: userId, updated_at: new Date().toISOString(),
+    }, { onConflict: "shift_id,crew,item_key" });
     const storedNotes = vehicle
       ? `[Ambulanza ${vehicle}]${notes ? " " + notes : ""}`
       : notes || null;
