@@ -32,23 +32,30 @@ const CHECKLIST: { category: string; items: CheckItem[] }[] = [
     { label: "Ragno" }, { label: "Steccobende" },
   ] },
   { category: "Vano alto sinistro anteriore", items: [
-    { label: "AMBU con reservoir" },
-    { label: "N° 6 mascherine O2 adulto" },
+    { label: "AMBU con reservoir" }, { label: "AMBU pediatrico" },
     { label: "N° 4 soluzioni di fisiologica 0,9% cloruro di sodio e acqua distillata" },
     { label: "N° 12 ghiaccio" }, { label: "N° 6 sacchettini" },
-    { label: "N° 2 porta flebo" },
+    { label: "Acqua ossigenata" }, { label: "Garze non sterili" },
+    { label: "Telini sterili" },
   ] },
   { category: "1° cassetto", items: [
-    { label: "Forbici Robins" }, { label: "Forbici piccole" }, { label: "Tiralingua" },
+    { label: "Forbici Robins" }, { label: "Tiralingua" },
     { label: "Apribocca" }, { label: "Fonendo" },
-    { label: "Raccordi canule aspirazione" },
+    { label: "Mascherine paziente" }, { label: "N° 3 occhiali protettivi" },
+    { label: "Pocket mask" },
   ] },
   { category: "2° cassetto", items: [
-    { label: "Canule di Guedel (00-0-1-2-3-4)" },
-    { label: "N° 2 masch. O2 pediatriche" }, { label: "N° 1 maschera Venturi" },
+    { label: "N° 2 masch. O2 pediatriche" },
+    { label: "Mascherine adulti" }, { label: "N° 3 occhialini per l'ossigeno" },
+    { label: "N° 3 maschere ossigeno adulti" },
+    { label: "N° 3 maschere ossigeno pediatriche" },
   ] },
   { category: "3° cassetto", items: [
-    { label: "Elettrodi - Gel - Rasoi" }, { label: "Canule di aspirazione" }, { label: "Acqua ossigenata" },
+    { label: "Canule di aspirazione" }, { label: "Cannule di Guedel" },
+  ] },
+  { category: "4° cassetto", items: [
+    { label: "Kit pediatrico (AMBU pediatrico, filtro per l'AMBU, fonendo pediatrico, cannule di Guedel pediatriche)" },
+    { label: "Porta flebo" }, { label: "Maschera di Venturi" },
   ] },
   { category: "Vano sopra panca", items: [
     { label: "Nastrocerotto - Selfix" },
@@ -56,11 +63,14 @@ const CHECKLIST: { category: string; items: CheckItem[] }[] = [
     { label: "N° 3 teli termici" },
     { label: "Sacchetti vomito" }, { label: "Teli sterili" },
     { label: "Set paziente infetto" }, { label: "Set parto" },
-    { label: "Set accesso venoso" },
+    { label: "Set reimpianto" },
   ] },
   { category: "DAE", items: [
-    { label: "Indicatore di stato" }, { label: "Piastre + N° 2 rasoi" },
+    { label: "Indicatore di stato" }, { label: "N° 2 AMBU" },
     { label: "N° 1 batteria di scorta" },
+    { label: "Tasca interna: rasoi" }, { label: "Tasca interna: garze" },
+    { label: "Tasca interna: piastre di ricambio" },
+    { label: "Tasca interna: piastre pediatriche" },
   ] },
   { category: "Rescue Bag Grande - Verde", items: [
     { label: "AMBU con reservoir n°3 masch. pediatriche n°3 masch. adulto" },
@@ -88,13 +98,13 @@ const CHECKLIST: { category: string; items: CheckItem[] }[] = [
   ] },
   { category: "Cabina guida", items: [
     { label: "Carburante" }, { label: "N° 3 torce antivento + accendino" },
-    { label: "Mascherine" },
     { label: "Guanti taglia S (cabina)" }, { label: "Guanti taglia M (cabina)" },
     { label: "Guanti taglia L (cabina)" },
     { label: "Libretto vettura" }, { label: "Sapone lavamani" },
     { label: "Blocco rapportini" }, { label: "N° 2-3 pettorine" },
     { label: "Torcia elettrica (sotto carica)" },
     { label: "Controllo impianto elettrico e luci" }, { label: "Fumogeni" },
+    { label: "Gel disinfettante mani" }, { label: "Estintore" },
   ] },
 ];
 
