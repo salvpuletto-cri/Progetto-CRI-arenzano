@@ -662,7 +662,7 @@ export default function Home() {
               <strong>⚠️ Chiusure autostradali A10</strong>
               <p style={{ margin: "6px 0" }}>Di notte sono frequenti le chiusure dei tratti <strong>Arenzano – allacciamento A26</strong> e <strong>Arenzano – Varazze</strong>, con uscita obbligatoria e deviazione sull'Aurelia. Controlla sempre prima del turno serale/notturno.</p>
               <div className="row" style={{ flexWrap: "wrap" }}>
-                <a className="ghost small" style={{ textDecoration: "none", padding: "8px 12px", borderRadius: 8 }} href="https://www.autostrade.it/it/traffico" target="_blank" rel="noreferrer">Chiusure e traffico Autostrade</a>
+                <a className="ghost small" style={{ textDecoration: "none", padding: "8px 12px", borderRadius: 8 }} href="https://www.autostrade.it/it/info-viabilita/cantieri-liguria" target="_blank" rel="noreferrer">Chiusure e traffico Autostrade</a>
                 <a className="ghost small" style={{ textDecoration: "none", padding: "8px 12px", borderRadius: 8 }} href="https://t.me/s/aspiMyWayLiguria" target="_blank" rel="noreferrer">Alert Telegram Autostrade Liguria</a>
                 <a className="ghost small" style={{ textDecoration: "none", padding: "8px 12px", borderRadius: 8 }} href="tel:803111">Call center viabilità 803.111</a>
               </div>
@@ -675,8 +675,8 @@ export default function Home() {
               loading="lazy"
             />
             <div className="row" style={{ marginTop: 12, flexWrap: "wrap" }}>
-              <a className="ghost small" style={{ textDecoration: "none", padding: "8px 12px", borderRadius: 8 }} href="https://www.autostrade.it/it/traffico" target="_blank" rel="noreferrer">Autostrade: traffico A10</a>
-              <a className="ghost small" style={{ textDecoration: "none", padding: "8px 12px", borderRadius: 8 }} href="https://www.stradeanas.it/it/traffico" target="_blank" rel="noreferrer">ANAS: Aurelia e statali</a>
+              <a className="ghost small" style={{ textDecoration: "none", padding: "8px 12px", borderRadius: 8 }} href="https://www.autostrade.it/it/info-viabilita/cantieri-liguria" target="_blank" rel="noreferrer">Autostrade: traffico A10</a>
+              <a className="ghost small" style={{ textDecoration: "none", padding: "8px 12px", borderRadius: 8 }} href="https://www.stradeanas.it/it/vai-traffico-in-tempo-reale" target="_blank" rel="noreferrer">ANAS: Aurelia e statali</a>
               <a className="ghost small" style={{ textDecoration: "none", padding: "8px 12px", borderRadius: 8 }} href="https://www.waze.com/live-map/directions?to=ll.44.401%2C8.684" target="_blank" rel="noreferrer">Waze Arenzano</a>
             </div>
             <p className="muted" style={{ marginTop: 12 }}>Per un blocco importante vicino alla sede, segnalalo in Bacheca così lo vedono tutti i volontari in turno.</p>
