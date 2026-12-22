@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { supabase, supabaseConfigured } from "@/lib/supabase";
 
@@ -150,6 +150,23 @@ function fmtDate(iso: string) {
 }
 const hhmm = (t: string) => t.slice(0, 5);
 
+// --- Controllo viabilità automatico a inizio turno ---
+// Finestra: da 30 minuti prima a 60 minuti dopo l'inizio del turno di
+// oggi, solo se la squadra è di almeno 2 persone (altrimenti non esce).
+// La lettura delle fonti traffico avviene nella route /api/viabilita.
+type TrafficProblem = { id: string; text: string; source: string };
+type TrafficCheck = {
+  at: string;
+  shiftLabel: string;
+  team: number;
+  inWindow: boolean;
+  status: string;
+  problems: TrafficProblem[];
+  published: number;
+};
+const localIsoDate = (d = new Date()) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
 export default function Home() {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -166,6 +183,10 @@ export default function Home() {
   const [openArchive, setOpenArchive] = useState<string | null>(null);
   const [archiveEntries, setArchiveEntries] = useState<Entry[]>([]);
   const [archiveBusy, setArchiveBusy] = useState(false);
+  const [trafficCheck, setTrafficCheck] = useState<TrafficCheck | null>(null);
+  const [trafficBusy, setTrafficBusy] = useState(false);
+  const [notifPerm, setNotifPerm] = useState<string>("");
+  const trafficAutoDone = useRef<Set<string>>(new Set());
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
@@ -303,6 +324,130 @@ export default function Home() {
       type: "info", message, shift_id: shiftId ?? null, actor_id: user.id,
     });
   }
+
+  // Turno di oggi nella finestra di inizio (-30/+60 minuti), se esiste.
+  function shiftInStartWindow(now = new Date()): Shift | null {
+    const today = localIsoDate(now);
+    return shifts.find((sh) => {
+      if (sh.shift_date !== today) return false;
+      const start = new Date(`${sh.shift_date}T${hhmm(sh.start_time)}:00`);
+      const diffMin = (now.getTime() - start.getTime()) / 60000;
+      return diffMin >= -30 && diffMin <= 60;
+    }) ?? null;
+  }
+
+  const teamSize = (shiftId: string) =>
+    new Set(signups.filter((x) => x.shift_id === shiftId).map((x) => x.user_id)).size;
+
+  async function runTrafficCheck(manual: boolean) {
+    if (!user || trafficBusy) return;
+    const now = new Date();
+    const inWindowShift = shiftInStartWindow(now);
+    // Per la prova manuale fuori finestra si guarda il prossimo turno di oggi.
+    const today = localIsoDate(now);
+    const target = inWindowShift ?? (manual
+      ? shifts.filter((sh) => sh.shift_date === today)
+          .sort((a, b) => a.start_time.localeCompare(b.start_time))
+          .find((sh) => new Date(`${sh.shift_date}T${hhmm(sh.start_time)}:00`) >= new Date(now.getTime() - 60 * 60000)) ?? null
+      : null);
+    if (!target) {
+      if (manual) setTrafficCheck({
+        at: now.toISOString(), shiftLabel: "nessun turno oggi", team: 0,
+        inWindow: false, problems: [], published: 0,
+        status: "Nessun turno in programma oggi: controllo non eseguito.",
+      });
+      return;
+    }
+    const team = teamSize(target.id);
+    const shiftLabel = `turno ${hhmm(target.start_time)}–${hhmm(target.end_time)}`;
+    setTrafficBusy(true);
+    try {
+      const res = await fetch("/api/viabilita", { cache: "no-store" });
+      const data = await res.json() as {
+        ok: boolean; checkedAt: string; problems: TrafficProblem[];
+        sources: { name: string; ok: boolean; detail: string }[];
+      };
+      const problems = data.problems ?? [];
+      const sourcesNote = (data.sources ?? [])
+        .map((x) => `${x.name}: ${x.ok ? "ok" : "non raggiungibile"}`).join(" · ");
+      let published = 0;
+      let status: string;
+      if (!data.ok) {
+        status = `Fonti traffico non raggiungibili: nessun avviso pubblicato. ${sourcesNote}`;
+      } else if (problems.length === 0) {
+        status = `Nessun problema rilevato vicino alla sede (A10 Arenzano–A26 / Arenzano–Varazze, Aurelia). ${sourcesNote}`;
+      } else if (!inWindowShift) {
+        status = `Problemi rilevati, ma fuori dalla finestra di inizio turno: non pubblicati in Bacheca (prova manuale). ${sourcesNote}`;
+      } else if (team < 2) {
+        status = `Problemi rilevati, ma squadra di ${team} ${team === 1 ? "persona" : "persone"}: con meno di 2 la squadra non esce, nessun avviso pubblicato. ${sourcesNote}`;
+      } else {
+        // Pubblica in Bacheca, deduplicando per turno + problema.
+        const { data: existing } = await supabase.from("activity")
+          .select("message").eq("shift_id", target.id).limit(100);
+        const existingText = (existing ?? []).map((a: { message: string }) => a.message).join("\n");
+        for (const prob of problems) {
+          const marker = `[viabilita:${target.id}:${prob.id}]`;
+          if (existingText.includes(marker)) continue;
+          const message =
+            `⚠️ VIABILITÀ — Problema vicino alla sede per il ${shiftLabel} ` +
+            `(squadra di ${team}): ${prob.text} Fonte: ${prob.source}. ` +
+            `Controllate prima di uscire. ${marker}`;
+          const { error } = await supabase.from("activity").insert({
+            type: "viabilita", message, shift_id: target.id, actor_id: user.id,
+          });
+          if (!error) published++;
+        }
+        status = published > 0
+          ? `⚠️ ${published} avviso/i di viabilità pubblicato/i in Bacheca. ${sourcesNote}`
+          : `Problemi già segnalati in Bacheca per questo turno: nessun doppione. ${sourcesNote}`;
+        if (published > 0) {
+          await loadAll();
+          if ("Notification" in window && Notification.permission === "granted") {
+            new Notification("⚠️ Viabilità Turni 118", {
+              body: problems.map((x) => x.text).join(" "),
+            });
+          }
+        }
+      }
+      setTrafficCheck({
+        at: data.checkedAt ?? now.toISOString(), shiftLabel, team,
+        inWindow: !!inWindowShift, status, problems, published,
+      });
+    } catch {
+      setTrafficCheck({
+        at: now.toISOString(), shiftLabel, team, inWindow: !!inWindowShift,
+        problems: [], published: 0,
+        status: "Controllo non riuscito (rete): nessun avviso pubblicato.",
+      });
+    } finally {
+      setTrafficBusy(false);
+    }
+  }
+
+  // Controllo automatico: quando un volontario apre l'app nella finestra
+  // di inizio turno con squadra di almeno 2 persone. Una volta per turno.
+  useEffect(() => {
+    if (!user || !profile || shifts.length === 0) return;
+    if ("Notification" in window) setNotifPerm(Notification.permission);
+    const shift = shiftInStartWindow();
+    if (!shift || trafficAutoDone.current.has(shift.id)) return;
+    if (teamSize(shift.id) < 2) return;
+    trafficAutoDone.current.add(shift.id);
+    void runTrafficCheck(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, profile, shifts, signups]);
+
+  async function enableNotifications() {
+    if (!("Notification" in window)) { setNotifPerm("unsupported"); return; }
+    const perm = await Notification.requestPermission();
+    setNotifPerm(perm);
+  }
+
+  // Avviso viabilità recente in Bacheca (ultime 3 ore): banner in evidenza.
+  const recentTrafficAlert = activity.find((a) =>
+    a.message.startsWith("⚠️ VIABILITÀ") &&
+    Date.now() - new Date(a.created_at).getTime() < 3 * 60 * 60 * 1000
+  );
 
   async function handleAuth(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setError(""); setNotice("");
@@ -566,6 +711,12 @@ export default function Home() {
         </div>
         {error && <div className="err">{error}</div>}
         {notice && <div className="ok">{notice}</div>}
+        {recentTrafficAlert && (
+          <button className="traffic-banner" onClick={() => setTab("bacheca")}>
+            {recentTrafficAlert.message.replace(/\s*\[viabilita:[^\]]+\]/, "")}
+            <span> Tocca per aprire la Bacheca.</span>
+          </button>
+        )}
 
         {tab === "turni" && (<>
           <div className="card">
@@ -658,6 +809,44 @@ export default function Home() {
         {tab === "viabilita" && (
           <div className="card">
             <h2>Viabilità zona sede</h2>
+            <div style={{ border: "1px solid #e3e3e6", borderRadius: 10, padding: 12, marginBottom: 12 }}>
+              <strong>Controllo automatico a inizio turno</strong>
+              <p className="muted" style={{ margin: "6px 0" }}>
+                Quando un volontario apre l'app da 30 minuti prima a 60 minuti dopo l'inizio
+                del turno (08:00, 14:00 o 20:00), l'app controlla la viabilità vicino alla sede:
+                A10 tratti Arenzano–allacciamento A26 e Arenzano–Varazze, Aurelia SS1 zona
+                Arenzano/Varazze/Cogoleto. Solo se nel turno ci sono almeno 2 persone segnate
+                (altrimenti la squadra non esce) e solo se risultano chiusure, code o incidenti,
+                l'avviso ⚠️ VIABILITÀ viene pubblicato in Bacheca e mostrato in evidenza qui sopra.
+                Se non ci sono problemi, o le fonti non rispondono, non viene pubblicato nulla.
+              </p>
+              <div className="row" style={{ flexWrap: "wrap" }}>
+                <button className="ghost small" disabled={trafficBusy} onClick={() => runTrafficCheck(true)}>
+                  {trafficBusy ? "Controllo in corso…" : "Controlla ora"}
+                </button>
+                {notifPerm !== "granted" && notifPerm !== "unsupported" && (
+                  <button className="ghost small" onClick={enableNotifications}>
+                    Attiva notifiche viabilità
+                  </button>
+                )}
+                {notifPerm === "granted" && <span className="muted">Notifiche attive su questo telefono.</span>}
+                {notifPerm === "denied" && <span className="muted">Notifiche bloccate dal browser: riattivale dalle impostazioni del sito.</span>}
+              </div>
+              {trafficCheck && (
+                <div style={{ marginTop: 10 }}>
+                  <p style={{ margin: "4px 0" }}>
+                    <strong>Ultimo controllo</strong> {new Date(trafficCheck.at).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })}
+                    {" · "}{trafficCheck.shiftLabel}
+                    {" · "}squadra: {trafficCheck.team} {trafficCheck.team === 1 ? "persona" : "persone"}
+                    {trafficCheck.inWindow ? " · finestra di inizio turno" : " · fuori finestra (prova manuale)"}
+                  </p>
+                  <p style={{ margin: "4px 0" }}>{trafficCheck.status}</p>
+                  {trafficCheck.problems.map((prob) => (
+                    <p key={prob.id} style={{ margin: "4px 0" }}>⚠️ {prob.text} <span className="muted">({prob.source})</span></p>
+                  ))}
+                </div>
+              )}
+            </div>
             <div style={{ background: "#fff4e5", border: "1px solid #f0c36d", borderRadius: 10, padding: 12, marginBottom: 12 }}>
               <strong>⚠️ Chiusure autostradali A10</strong>
               <p style={{ margin: "6px 0" }}>Di notte sono frequenti le chiusure dei tratti <strong>Arenzano – allacciamento A26</strong> e <strong>Arenzano – Varazze</strong>, con uscita obbligatoria e deviazione sull'Aurelia. Controlla sempre prima del turno serale/notturno.</p>
@@ -689,8 +878,8 @@ export default function Home() {
             <p className="muted">Iscrizioni, cancellazioni e mancanze segnalate in checklist.</p>
             {activity.length === 0 && <p className="muted">Ancora nessun aggiornamento.</p>}
             {activity.map((a) => (
-              <div className="activity-item" key={a.id}>
-                {a.message}
+              <div className={a.message.startsWith("⚠️ VIABILITÀ") ? "activity-item traffic-item" : "activity-item"} key={a.id}>
+                {a.message.replace(/\s*\[viabilita:[^\]]+\]/, "")}
                 <time>{new Date(a.created_at).toLocaleString("it-IT")}</time>
               </div>
             ))}

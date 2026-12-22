@@ -37,3 +37,7 @@ button:disabled { opacity: .5; cursor: default; }
 .seg button.on-manca { background: #c8102e; color: #fff; }
 .seg button.on-sostituire { background: #e67e00; color: #fff; }
 a.link { color: #c8102e; font-weight: 600; cursor: pointer; }
+.traffic-banner { display: block; width: 100%; text-align: left; background: #c8102e; color: #fff; border-radius: 12px; padding: 14px; margin: 14px 0 0; font-size: 15px; line-height: 1.4; animation: traffic-pulse 1.2s ease-in-out infinite; }
+.traffic-banner span { font-weight: 400; text-decoration: underline; }
+@keyframes traffic-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(200,16,46,.55); } 50% { box-shadow: 0 0 0 8px rgba(200,16,46,0); } }
+.traffic-item { background: #fff4e5; border: 1px solid #f0c36d; border-radius: 10px; padding: 10px 12px; margin: 8px 0; font-weight: 600; }
