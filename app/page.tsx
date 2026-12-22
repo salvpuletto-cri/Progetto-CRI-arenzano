@@ -658,6 +658,15 @@ export default function Home() {
         {tab === "viabilita" && (
           <div className="card">
             <h2>Viabilità zona sede</h2>
+            <div style={{ background: "#fff4e5", border: "1px solid #f0c36d", borderRadius: 10, padding: 12, marginBottom: 12 }}>
+              <strong>⚠️ Chiusure autostradali A10</strong>
+              <p style={{ margin: "6px 0" }}>Di notte sono frequenti le chiusure dei tratti <strong>Arenzano – allacciamento A26</strong> e <strong>Arenzano – Varazze</strong>, con uscita obbligatoria e deviazione sull'Aurelia. Controlla sempre prima del turno serale/notturno.</p>
+              <div className="row" style={{ flexWrap: "wrap" }}>
+                <a className="ghost small" style={{ textDecoration: "none", padding: "8px 12px", borderRadius: 8 }} href="https://www.autostrade.it/it/traffico" target="_blank" rel="noreferrer">Chiusure e traffico Autostrade</a>
+                <a className="ghost small" style={{ textDecoration: "none", padding: "8px 12px", borderRadius: 8 }} href="https://t.me/s/aspiMyWayLiguria" target="_blank" rel="noreferrer">Alert Telegram Autostrade Liguria</a>
+                <a className="ghost small" style={{ textDecoration: "none", padding: "8px 12px", borderRadius: 8 }} href="tel:803111">Call center viabilità 803.111</a>
+              </div>
+            </div>
             <p className="muted">Traffico in tempo reale intorno ad Arenzano: A10, Aurelia e strade limitrofe. Verde scorrevole, giallo rallentamenti, rosso code o blocchi.</p>
             <iframe
               title="Traffico in tempo reale Arenzano"
