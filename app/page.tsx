@@ -154,7 +154,7 @@ export default function Home() {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState<"turni" | "bacheca" | "archivio" | "account">("turni");
+  const [tab, setTab] = useState<"turni" | "viabilita" | "bacheca" | "archivio" | "account">("turni");
   const [shifts, setShifts] = useState<Shift[]>([]);
   const [signups, setSignups] = useState<Signup[]>([]);
   const [shiftCrews, setShiftCrews] = useState<ShiftCrew[]>([]);
@@ -559,6 +559,7 @@ export default function Home() {
       <div className="wrap">
         <div className="tabs">
           <button className={tab === "turni" ? "active" : ""} onClick={() => setTab("turni")}>Turni</button>
+          <button className={tab === "viabilita" ? "active" : ""} onClick={() => setTab("viabilita")}>Viabilità</button>
           <button className={tab === "bacheca" ? "active" : ""} onClick={() => setTab("bacheca")}>Bacheca</button>
           <button className={tab === "archivio" ? "active" : ""} onClick={() => { setTab("archivio"); loadArchive(); }}>Archivio</button>
           <button className={tab === "account" ? "active" : ""} onClick={() => { setName(profile.name); setPhone(profile.phone); setRole(profile.default_role); setTab("account"); }}>Account</button>
@@ -653,6 +654,25 @@ export default function Home() {
             );
           })}
         </>)}
+
+        {tab === "viabilita" && (
+          <div className="card">
+            <h2>Viabilità zona sede</h2>
+            <p className="muted">Traffico in tempo reale intorno ad Arenzano: A10, Aurelia e strade limitrofe. Verde scorrevole, giallo rallentamenti, rosso code o blocchi.</p>
+            <iframe
+              title="Traffico in tempo reale Arenzano"
+              src="https://maps.google.com/maps?q=Arenzano%20GE&z=12&layer=t&output=embed"
+              style={{ width: "100%", height: 420, border: 0, borderRadius: 10 }}
+              loading="lazy"
+            />
+            <div className="row" style={{ marginTop: 12, flexWrap: "wrap" }}>
+              <a className="ghost small" style={{ textDecoration: "none", padding: "8px 12px", borderRadius: 8 }} href="https://www.autostrade.it/it/traffico" target="_blank" rel="noreferrer">Autostrade: traffico A10</a>
+              <a className="ghost small" style={{ textDecoration: "none", padding: "8px 12px", borderRadius: 8 }} href="https://www.stradeanas.it/it/traffico" target="_blank" rel="noreferrer">ANAS: Aurelia e statali</a>
+              <a className="ghost small" style={{ textDecoration: "none", padding: "8px 12px", borderRadius: 8 }} href="https://www.waze.com/live-map/directions?to=ll.44.401%2C8.684" target="_blank" rel="noreferrer">Waze Arenzano</a>
+            </div>
+            <p className="muted" style={{ marginTop: 12 }}>Per un blocco importante vicino alla sede, segnalalo in Bacheca così lo vedono tutti i volontari in turno.</p>
+          </div>
+        )}
 
         {tab === "bacheca" && (
           <div className="card">
