@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAdminClient, listAllUserEmails, listSubscribers, requireAdmin } from "@/lib/server/supabase-admin";
+import { renderVolunteerEmailHtml } from "@/lib/server/email-template";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -77,7 +78,10 @@ async function sendViaBrevo(to: string, subject: string, text: string): Promise<
         },
         to: [{ email: to }],
         subject,
+        // Testo identico a quello del pannello + versione impaginata HTML
+        // (stesso template per prova solo a me e invio al gruppo).
         textContent: text,
+        htmlContent: renderVolunteerEmailHtml(subject, text),
       }),
     });
   } catch {
