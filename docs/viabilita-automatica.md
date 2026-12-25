@@ -74,3 +74,86 @@ Per il controllo puntuale alle 08:00/14:00/20:00 anche ad app chiusa:
    schermata Home).
 
 Nessun segreto va committato nel repo: solo variabili d'ambiente Vercel.
+
+## Aggiornamento 25 dicembre 2026: codice server-side pubblicato
+
+Pubblicato il codice completo, senza segreti. Finché Salvatore non
+inserisce le chiavi su Vercel, le nuove funzioni restano spente con
+messaggio chiaro e l'app continua a funzionare come prima.
+
+### Cosa è online
+
+- `GET /api/cron/viabilita`: controllo server-side a inizio turno anche
+  ad app chiusa. Protetto da `CRON_SECRET` (header
+  `Authorization: Bearer ...` o `x-cron-secret`); senza segreto
+  configurato o con segreto sbagliato rifiuta. Fuori finestra
+  (-30/+60 minuti dall'inizio turno 08:00/14:00/20:00 Europe/Rome) o
+  con squadra sotto le 2 persone: nessun avviso, risposta JSON chiara.
+  In finestra riusa la stessa logica di `/api/viabilita` e pubblica in
+  Bacheca con la stessa deduplica `[viabilita:<shift_id>:<id>]`,
+  `actor_id` nullo (serve la service-role).
+- `vercel.json` con 6 cron giornalieri (06, 07, 12, 13, 18, 19 UTC).
+  Limite Hobby verificato il 25/12/2026 sulla documentazione Vercel:
+  ogni cron gira al massimo una volta al giorno e può partire in
+  qualsiasi momento entro l'ora programmata (orari sempre UTC, fino a
+  100 cron per progetto). Con la doppia ora UTC per ciascun turno
+  (ora legale/solare), almeno un richiamo cade sempre nella finestra
+  -30/+60 minuti Europe/Rome, tutto l'anno, senza pagare. I richiami
+  fuori finestra non fanno nulla. Alternativa futura: scheduler
+  esterno gratuito che chiama la stessa route con lo stesso segreto.
+- Email di gruppo ai volontari: pannello "Email ai volontari
+  (amministratore)" nella scheda Account, visibile solo a chi è in
+  `ADMIN_EMAILS`. Oggetto/testo predefiniti = prima mail (secondo
+  equipaggio, Archivio PDF/firma, Viabilità). Pulsante "Anteprima
+  destinatari" (conteggio iscritti con email confermata, nessun
+  invio) e invio solo dopo conferma esplicita. Una email per
+  destinatario via API transazionale Brevo; blocco oltre 250 iscritti
+  (limite Brevo gratuito 300/giorno).
+- Link viabilità diretti (richiesta Salvatore 25/12/2026): "Autostrade:
+  chiusure previste" (/it/previsioni), "Autostrade: traffico in tempo
+  reale" (/it/infoviabilita/traffico-in-real-time), "Tempi di
+  percorrenza Liguria"
+  (/it/autostrade-per-genova/traffico-fasce-orarie-cantieri-liguria),
+  "ANAS VAI: mappa traffico (cerca Aurelia/Arenzano)" (nessun
+  deep-link per località trovato: mappa generica, etichetta onesta),
+  "Waze: mappa e percorso per Arenzano" (waze.com/ul con coordinate,
+  senza avvio navigazione). Telegram e 803.111 invariati.
+
+### Passi guidati per Salvatore (uno alla volta, chiavi solo su Vercel)
+
+1. **Service-role Supabase**: supabase.com → progetto turni-118 →
+   Settings → API → copia la chiave `service_role`. Su vercel.com →
+   progetto progetto-cri-arenzano → Settings → Environment Variables →
+   aggiungi `SUPABASE_SERVICE_ROLE_KEY` con quel valore (Production).
+   Mai in chat, mai nel codice.
+2. **CRON_SECRET**: inventa/genera una stringa casuale lunga (almeno
+   32 caratteri) e aggiungila su Vercel come `CRON_SECRET`. Vercel la
+   manda da solo ai cron come `Authorization: Bearer ...`.
+3. **Redeploy**: dopo aver aggiunto le variabili, su Vercel fai
+   Redeploy dell'ultimo deployment (o aspetta il prossimo push), così
+   le nuove env diventano attive. Da quel momento il controllo
+   viabilità ad app chiusa è attivo.
+4. **Brevo gratuito** (niente dominio, niente carta): brevo.com →
+   registrati con la tua email; se chiede telefono e indirizzo
+   dell'organizzazione, inseriscili (account da approvare, può
+   richiedere qualche ora). Brevo assegna un mittente
+   `@brevosend.com`: le email partono da lì, con footer "Sent with
+   Brevo". Limite gratuito 300 email/giorno, ampiamente sopra i
+   circa 40 volontari.
+5. **Chiave Brevo**: in Brevo → Settings → SMTP & API → API Keys →
+   crea una chiave e incollala SOLO su Vercel come `BREVO_API_KEY`.
+   Aggiungi anche `EMAIL_FROM` = mittente brevosend assegnato,
+   `EMAIL_FROM_NAME` = `Turni 118 Croce Rossa Arenzano`,
+   `ADMIN_EMAILS` = la tua email di accesso all'app. Redeploy.
+6. **Prova**: apri l'app → Account → pannello email → "Anteprima
+   destinatari" per vedere il conteggio. Prima dell'invio a tutti,
+   manda una prova a te stesso modificando temporaneamente il testo
+   (o chiedi a Samantha di guidarti), poi invio al gruppo con
+   conferma.
+
+Fallback se Brevo in registrazione imponesse un dominio: invio dalla
+Gmail di Salvatore in copia nascosta (Ccn) a tutti gli iscritti, con
+la lista estratta dal pannello amministratore; da valutare insieme,
+non automatico.
+
+Nessun segreto nel repo: solo variabili d'ambiente Vercel.

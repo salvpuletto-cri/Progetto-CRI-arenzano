@@ -851,7 +851,8 @@ export default function Home() {
               <strong>⚠️ Chiusure autostradali A10</strong>
               <p style={{ margin: "6px 0" }}>Di notte sono frequenti le chiusure dei tratti <strong>Arenzano – allacciamento A26</strong> e <strong>Arenzano – Varazze</strong>, con uscita obbligatoria e deviazione sull'Aurelia. Controlla sempre prima del turno serale/notturno.</p>
               <div className="row" style={{ flexWrap: "wrap" }}>
-                <a className="ghost small" style={{ textDecoration: "none", padding: "8px 12px", borderRadius: 8 }} href="https://www.autostrade.it/it/info-viabilita/cantieri-liguria" target="_blank" rel="noreferrer">Chiusure e traffico Autostrade</a>
+                <a className="ghost small" style={{ textDecoration: "none", padding: "8px 12px", borderRadius: 8 }} href="https://www.autostrade.it/it/previsioni" target="_blank" rel="noreferrer">Autostrade: chiusure previste</a>
+                <a className="ghost small" style={{ textDecoration: "none", padding: "8px 12px", borderRadius: 8 }} href="https://www.autostrade.it/it/infoviabilita/traffico-in-real-time" target="_blank" rel="noreferrer">Autostrade: traffico in tempo reale</a>
                 <a className="ghost small" style={{ textDecoration: "none", padding: "8px 12px", borderRadius: 8 }} href="https://t.me/s/aspiMyWayLiguria" target="_blank" rel="noreferrer">Alert Telegram Autostrade Liguria</a>
                 <a className="ghost small" style={{ textDecoration: "none", padding: "8px 12px", borderRadius: 8 }} href="tel:803111">Call center viabilità 803.111</a>
               </div>
@@ -864,9 +865,10 @@ export default function Home() {
               loading="lazy"
             />
             <div className="row" style={{ marginTop: 12, flexWrap: "wrap" }}>
-              <a className="ghost small" style={{ textDecoration: "none", padding: "8px 12px", borderRadius: 8 }} href="https://www.autostrade.it/it/info-viabilita/cantieri-liguria" target="_blank" rel="noreferrer">Autostrade: traffico A10</a>
-              <a className="ghost small" style={{ textDecoration: "none", padding: "8px 12px", borderRadius: 8 }} href="https://www.stradeanas.it/it/vai-traffico-in-tempo-reale" target="_blank" rel="noreferrer">ANAS: Aurelia e statali</a>
-              <a className="ghost small" style={{ textDecoration: "none", padding: "8px 12px", borderRadius: 8 }} href="https://www.waze.com/live-map/directions?to=ll.44.401%2C8.684" target="_blank" rel="noreferrer">Waze Arenzano</a>
+              <a className="ghost small" style={{ textDecoration: "none", padding: "8px 12px", borderRadius: 8 }} href="https://www.autostrade.it/it/infoviabilita/traffico-in-real-time" target="_blank" rel="noreferrer">Autostrade: traffico in tempo reale</a>
+              <a className="ghost small" style={{ textDecoration: "none", padding: "8px 12px", borderRadius: 8 }} href="https://www.autostrade.it/it/autostrade-per-genova/traffico-fasce-orarie-cantieri-liguria" target="_blank" rel="noreferrer">Tempi di percorrenza Liguria</a>
+              <a className="ghost small" style={{ textDecoration: "none", padding: "8px 12px", borderRadius: 8 }} href="https://www.stradeanas.it/it/vai-traffico-in-tempo-reale" target="_blank" rel="noreferrer">ANAS VAI: mappa traffico (cerca Aurelia/Arenzano)</a>
+              <a className="ghost small" style={{ textDecoration: "none", padding: "8px 12px", borderRadius: 8 }} href="https://www.waze.com/ul?ll=44.401%2C8.684&z=10" target="_blank" rel="noreferrer">Waze: mappa e percorso per Arenzano</a>
             </div>
             <p className="muted" style={{ marginTop: 12 }}>Per un blocco importante vicino alla sede, segnalalo in Bacheca così lo vedono tutti i volontari in turno.</p>
           </div>
@@ -962,10 +964,100 @@ export default function Home() {
               </select>
               <button className="primary" disabled={busy}>Salva modifiche</button>
             </form>
+            <AdminEmail />
           </div>
         )}
       </div>
     </>
+  );
+}
+
+// Pannello amministratore: email di gruppo ai volontari iscritti.
+// Visibile solo se l'email loggata è in ADMIN_EMAILS (verifica server);
+// per tutti gli altri non compare nulla.
+function AdminEmail() {
+  const [visible, setVisible] = useState(false);
+  const [configured, setConfigured] = useState(false);
+  const [missing, setMissing] = useState<string[]>([]);
+  const [subject, setSubject] = useState("");
+  const [text, setText] = useState("");
+  const [recipients, setRecipients] = useState<number | null>(null);
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function call(method: string, body?: unknown) {
+    const { data } = await supabase.auth.getSession();
+    const token = data.session?.access_token;
+    if (!token) return null;
+    const res = await fetch("/api/admin/email", {
+      method,
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: body ? JSON.stringify(body) : undefined,
+      cache: "no-store",
+    });
+    return { status: res.status, data: await res.json().catch(() => ({})) };
+  }
+
+  useEffect(() => {
+    (async () => {
+      const r = await call("GET");
+      if (!r || r.status !== 200) return; // non admin o non configurato: nascosto
+      setVisible(true);
+      setConfigured(Boolean(r.data.configured));
+      setMissing(r.data.missing ?? []);
+      setSubject(r.data.defaultSubject ?? "");
+      setText(r.data.defaultText ?? "");
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  if (!visible) return null;
+
+  async function preview() {
+    setBusy(true); setMsg("");
+    const r = await call("POST", { action: "preview" });
+    setBusy(false);
+    if (!r) { setMsg("Sessione scaduta: esci e rientra."); return; }
+    if (r.status !== 200) { setMsg(r.data.error ?? "Anteprima non riuscita."); return; }
+    setRecipients(r.data.recipients);
+    setConfigured(Boolean(r.data.configured));
+    setMissing(r.data.missing ?? []);
+    setMsg(r.data.warning ?? `Destinatari: ${r.data.recipients} volontari iscritti. Nessuna email inviata: è solo l'anteprima.`);
+  }
+
+  async function send() {
+    if (recipients === null) { setMsg("Prima tocca «Anteprima destinatari»."); return; }
+    if (!window.confirm(`Inviare questa email a ${recipients} volontari iscritti?`)) return;
+    setBusy(true); setMsg("");
+    const r = await call("POST", { action: "send", subject, text, confirm: true });
+    setBusy(false);
+    if (!r) { setMsg("Sessione scaduta: esci e rientra."); return; }
+    setMsg(r.status === 200
+      ? `Email inviata a ${r.data.sent} volontari.`
+      : r.data.error ?? "Invio non riuscito.");
+  }
+
+  return (
+    <div style={{ borderTop: "1px solid #e3e3e6", marginTop: 20, paddingTop: 16 }}>
+      <h3>Email ai volontari (amministratore)</h3>
+      {!configured && (
+        <p className="muted">
+          Configurazione email non completa: mancano {missing.join(", ")} su Vercel.
+          Finché non sono inserite, nessuna email può partire.
+        </p>
+      )}
+      <label>Oggetto</label>
+      <input value={subject} onChange={(e) => setSubject(e.target.value)} />
+      <label>Testo</label>
+      <textarea rows={12} value={text} onChange={(e) => setText(e.target.value)} />
+      <div className="row" style={{ flexWrap: "wrap", marginTop: 10 }}>
+        <button className="ghost small" disabled={busy} onClick={preview}>Anteprima destinatari</button>
+        <button className="primary" style={{ width: "auto" }} disabled={busy || recipients === null} onClick={send}>
+          Invia a tutti gli iscritti
+        </button>
+      </div>
+      {msg && <p style={{ marginTop: 10 }}>{msg}</p>}
+    </div>
   );
 }
 
