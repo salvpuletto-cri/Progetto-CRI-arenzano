@@ -8,6 +8,7 @@ export const runtime = "nodejs";
 // Solo amministratore (ADMIN_EMAILS + sessione Supabase valida).
 // GET: stato configurazione + oggetto/testo predefiniti (prima mail).
 // POST {action:"preview"}: conteggio destinatari, nessun invio.
+// POST {action:"test", subject, text, confirm:true}: prova solo all'admin loggato.
 // POST {action:"send", subject, text, confirm:true}: invio a tutti,
 // una email per destinatario (indirizzi non esposti tra volontari).
 // Limite Brevo gratuito: 300 email/giorno. Oltre 250 iscritti l'invio
@@ -58,6 +59,41 @@ export async function GET(req: Request) {
   });
 }
 
+
+async function sendViaBrevo(to: string, subject: string, text: string): Promise<string | null> {
+  let res: Response;
+  try {
+    res = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: {
+        "api-key": process.env.BREVO_API_KEY as string,
+        "Content-Type": "application/json",
+        accept: "application/json",
+      },
+      body: JSON.stringify({
+        sender: {
+          email: process.env.EMAIL_FROM,
+          name: process.env.EMAIL_FROM_NAME || "Turni 118 Croce Rossa Arenzano",
+        },
+        to: [{ email: to }],
+        subject,
+        textContent: text,
+      }),
+    });
+  } catch {
+    return "Brevo non raggiungibile: controlla la connessione e riprova.";
+  }
+  if (res.ok) return null;
+  let detail = "";
+  try {
+    const data = await res.json() as { code?: string; message?: string };
+    detail = [data.code, data.message].filter(Boolean).join(": ").slice(0, 240);
+  } catch {
+    detail = (await res.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 240);
+  }
+  return `Brevo ha rifiutato l'invio (HTTP ${res.status})${detail ? `: ${detail}` : ""}.`;
+}
+
 export async function POST(req: Request) {
   const auth = await requireAdmin(req);
   if (!auth.ok) return json({ ok: false, error: auth.error }, auth.status);
@@ -67,6 +103,27 @@ export async function POST(req: Request) {
     body = await req.json();
   } catch {
     return json({ ok: false, error: "Richiesta non valida." }, 400);
+  }
+
+  if (body.action === "test") {
+    if (body.confirm !== true) {
+      return json({ ok: false, error: "Prova non confermata." }, 400);
+    }
+    const baseSubject = (body.subject ?? "").trim() || DEFAULT_SUBJECT;
+    const subject = /^\[PROVA\]/i.test(baseSubject) ? baseSubject : `[PROVA] ${baseSubject}`;
+    const text = (body.text ?? "").trim() || DEFAULT_TEXT;
+    const { configured, missing } = configState();
+    if (!configured) {
+      return json(
+        { ok: false, error: `Configurazione email non completa: mancano ${missing.join(", ")} su Vercel. Nessuna email inviata.`, missing },
+        503
+      );
+    }
+    // Destinatario sempre e solo l'admin della sessione verificata:
+    // nessun indirizzo libero accettato dal client.
+    const failure = await sendViaBrevo(auth.email, subject, text);
+    if (failure) return json({ ok: false, sent: 0, test: true, to: auth.email, error: `${failure} Nessuna email di prova inviata.` }, 502);
+    return json({ ok: true, sent: 1, test: true, to: auth.email, subject });
   }
 
   const admin = getAdminClient();
@@ -131,27 +188,7 @@ export async function POST(req: Request) {
   const failures: string[] = [];
   for (let i = 0; i < recipients.length && !failures.length; i += 10) {
     const chunk = recipients.slice(i, i + 10);
-    const results = await Promise.all(chunk.map(async (to) => {
-      const res = await fetch("https://api.brevo.com/v3/smtp/email", {
-        method: "POST",
-        headers: {
-          "api-key": process.env.BREVO_API_KEY as string,
-          "Content-Type": "application/json",
-          accept: "application/json",
-        },
-        body: JSON.stringify({
-          sender: {
-            email: process.env.EMAIL_FROM,
-            name: process.env.EMAIL_FROM_NAME || "Turni 118 Croce Rossa Arenzano",
-          },
-          to: [{ email: to }],
-          subject,
-          textContent: text,
-        }),
-      });
-      if (!res.ok) return `Brevo HTTP ${res.status} ${(await res.text()).slice(0, 200)}`;
-      return null;
-    }));
+    const results = await Promise.all(chunk.map((to) => sendViaBrevo(to, subject, text)));
     for (const r of results) {
       if (r) failures.push(r);
       else sent++;

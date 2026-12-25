@@ -1030,6 +1030,7 @@ export default function Home() {
 // per tutti gli altri non compare nulla.
 function AdminEmail() {
   const [visible, setVisible] = useState(false);
+  const [adminEmail, setAdminEmail] = useState("");
   const [configured, setConfigured] = useState(false);
   const [missing, setMissing] = useState<string[]>([]);
   const [subject, setSubject] = useState("");
@@ -1057,6 +1058,7 @@ function AdminEmail() {
       const r = await call("GET");
       if (!r || r.status !== 200) return; // non admin o non configurato: nascosto
       setVisible(true);
+      setAdminEmail(r.data.admin ?? "");
       setConfigured(Boolean(r.data.configured));
       setMissing(r.data.missing ?? []);
       setSubject(r.data.defaultSubject ?? "");
@@ -1090,6 +1092,17 @@ function AdminEmail() {
     setRecipients(r.data.recipients ?? (r.data.subscribers ?? []).length);
   }
 
+  async function sendTest() {
+    if (!window.confirm(`Inviare una prova solo a te${adminEmail ? ` (${adminEmail})` : ""}? Nessun volontario la riceverà.`)) return;
+    setBusy(true); setMsg("");
+    const r = await call("POST", { action: "test", subject, text, confirm: true });
+    setBusy(false);
+    if (!r) { setMsg("Sessione scaduta: esci e rientra."); return; }
+    setMsg(r.status === 200
+      ? `Prova inviata solo a te (${r.data.to ?? adminEmail}). Controlla posta in arrivo e spam.`
+      : r.data.error ?? "Invio di prova non riuscito.");
+  }
+
   async function send() {
     if (recipients === null) { setMsg("Prima tocca «Anteprima destinatari»."); return; }
     if (!window.confirm(`Inviare questa email a ${recipients} volontari iscritti?`)) return;
@@ -1117,6 +1130,7 @@ function AdminEmail() {
       <textarea rows={12} value={text} onChange={(e) => setText(e.target.value)} />
       <div className="row" style={{ flexWrap: "wrap", marginTop: 10 }}>
         <button className="ghost small" disabled={busy} onClick={preview}>Anteprima destinatari</button>
+        <button className="ghost small" disabled={busy} onClick={sendTest}>Invia prova solo a me</button>
         <button className="ghost small" disabled={busy} onClick={showSubscribers}>{subscribers ? "Nascondi iscritti" : "Vedi iscritti"}</button>
         <button className="primary" style={{ width: "auto" }} disabled={busy || recipients === null} onClick={send}>
           Invia a tutti gli iscritti

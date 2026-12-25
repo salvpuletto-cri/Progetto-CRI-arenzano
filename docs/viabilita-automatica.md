@@ -106,7 +106,10 @@ messaggio chiaro e l'app continua a funzionare come prima.
   `ADMIN_EMAILS`. Oggetto/testo predefiniti = prima mail (secondo
   equipaggio, Archivio PDF/firma, Viabilità). Pulsante "Anteprima
   destinatari" (conteggio iscritti con email confermata, nessun
-  invio) e invio solo dopo conferma esplicita. Una email per
+  invio), "Vedi iscritti" (elenco solo admin), "Invia prova solo a me"
+  (oggetto con prefisso [PROVA], destinatario = solo email admin della
+  sessione verificata, conferma prima) e invio al gruppo solo dopo
+  conferma esplicita. Una email per
   destinatario via API transazionale Brevo; blocco oltre 250 iscritti
   (limite Brevo gratuito 300/giorno).
 - Link viabilità diretti (richiesta Salvatore 25/12/2026): "Autostrade:
@@ -145,11 +148,11 @@ messaggio chiaro e l'app continua a funzionare come prima.
    Aggiungi anche `EMAIL_FROM` = mittente brevosend assegnato,
    `EMAIL_FROM_NAME` = `Turni 118 Croce Rossa Arenzano`,
    `ADMIN_EMAILS` = la tua email di accesso all'app. Redeploy.
-6. **Prova**: apri l'app → Account → pannello email → "Anteprima
-   destinatari" per vedere il conteggio. Prima dell'invio a tutti,
-   manda una prova a te stesso modificando temporaneamente il testo
-   (o chiedi a Samantha di guidarti), poi invio al gruppo con
-   conferma.
+6. **Prova**: apri l'app → Account → pannello email → "Invia prova
+   solo a me" e conferma: parte una sola email, con oggetto [PROVA],
+   all'indirizzo admin loggato. Controlla posta in arrivo e spam,
+   mittente e footer Brevo. Poi "Anteprima destinatari" per il
+   conteggio e invio al gruppo con conferma.
 
 Fallback se Brevo in registrazione imponesse un dominio: invio dalla
 Gmail di Salvatore in copia nascosta (Ccn) a tutti gli iscritti, con
