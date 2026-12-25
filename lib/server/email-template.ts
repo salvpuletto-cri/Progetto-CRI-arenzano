@@ -102,8 +102,13 @@ export function renderVolunteerEmailHtml(subject: string, text: string): string 
       <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background-color:#ffffff;border-radius:12px;overflow:hidden;">
         <tr>
           <td style="background-color:${RED};padding:22px 28px;">
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 12px 0;">
+              <tr>
+                <td bgcolor="#ffffff" style="border-radius:999px;padding:6px 14px;font-family:Arial,Helvetica,sans-serif;font-size:13px;font-weight:bold;letter-spacing:1px;color:${RED};">&#128241;&nbsp; EMAIL DELL'APP TURNI 118</td>
+              </tr>
+            </table>
             <div style="font-family:Arial,Helvetica,sans-serif;font-size:22px;font-weight:bold;color:#ffffff;line-height:1.3;">&#10010;&nbsp; Turni 118 Croce Rossa Arenzano</div>
-            <div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#ffe3e0;margin-top:4px;">Novità e aggiornamenti per i volontari</div>
+            <div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#ffe3e0;margin-top:4px;">Aggiornamento dall'applicazione Turni 118 &middot; Novità e aggiornamenti per i volontari</div>
           </td>
         </tr>
         <tr>
