@@ -1035,6 +1035,7 @@ function AdminEmail() {
   const [subject, setSubject] = useState("");
   const [text, setText] = useState("");
   const [recipients, setRecipients] = useState<number | null>(null);
+  const [subscribers, setSubscribers] = useState<{ email: string; name: string | null; phone: string | null; defaultRole: string | null; registeredAt: string | null; confirmedAt: string | null }[] | null>(null);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -1078,6 +1079,17 @@ function AdminEmail() {
     setMsg(r.data.warning ?? `Destinatari: ${r.data.recipients} volontari iscritti. Nessuna email inviata: è solo l'anteprima.`);
   }
 
+  async function showSubscribers() {
+    if (subscribers) { setSubscribers(null); return; }
+    setBusy(true); setMsg("");
+    const r = await call("POST", { action: "subscribers" });
+    setBusy(false);
+    if (!r) { setMsg("Sessione scaduta: esci e rientra."); return; }
+    if (r.status !== 200) { setMsg(r.data.error ?? "Elenco iscritti non riuscito."); return; }
+    setSubscribers(r.data.subscribers ?? []);
+    setRecipients(r.data.recipients ?? (r.data.subscribers ?? []).length);
+  }
+
   async function send() {
     if (recipients === null) { setMsg("Prima tocca «Anteprima destinatari»."); return; }
     if (!window.confirm(`Inviare questa email a ${recipients} volontari iscritti?`)) return;
@@ -1105,11 +1117,29 @@ function AdminEmail() {
       <textarea rows={12} value={text} onChange={(e) => setText(e.target.value)} />
       <div className="row" style={{ flexWrap: "wrap", marginTop: 10 }}>
         <button className="ghost small" disabled={busy} onClick={preview}>Anteprima destinatari</button>
+        <button className="ghost small" disabled={busy} onClick={showSubscribers}>{subscribers ? "Nascondi iscritti" : "Vedi iscritti"}</button>
         <button className="primary" style={{ width: "auto" }} disabled={busy || recipients === null} onClick={send}>
           Invia a tutti gli iscritti
         </button>
       </div>
       {msg && <p style={{ marginTop: 10 }}>{msg}</p>}
+      {subscribers && (
+        <div style={{ marginTop: 12 }}>
+          <p><strong>Iscritti ({subscribers.length})</strong></p>
+          {subscribers.map((s) => (
+            <div key={s.email} style={{ borderTop: "1px solid #e3e3e6", padding: "8px 0" }}>
+              <div><strong>{s.name ?? "Senza nome nel profilo"}</strong>{s.defaultRole ? ` · ${s.defaultRole}` : ""}</div>
+              <div className="muted">{s.email}{s.phone ? ` · ${s.phone}` : ""}</div>
+              {(s.registeredAt || s.confirmedAt) && (
+                <div className="muted">
+                  {s.registeredAt ? `Registrato il ${new Date(s.registeredAt).toLocaleDateString("it-IT")}` : ""}
+                  {s.confirmedAt ? ` · email confermata il ${new Date(s.confirmedAt).toLocaleDateString("it-IT")}` : ""}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

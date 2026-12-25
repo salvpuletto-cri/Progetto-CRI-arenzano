@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getAdminClient, listAllUserEmails, requireAdmin } from "@/lib/server/supabase-admin";
+import { getAdminClient, listAllUserEmails, listSubscribers, requireAdmin } from "@/lib/server/supabase-admin";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -21,6 +21,7 @@ nell'app Turni 118 ci sono alcune novità:
 
 - Scheda Viabilità: chiusure e traffico intorno alla sede, con in evidenza le chiusure autostradali A10 (tratti Arenzano–allacciamento A26 e Arenzano–Varazze). A inizio turno (08:00, 14:00 o 20:00), se la squadra è di almeno due persone e risultano problemi, l'app pubblica un avviso in Bacheca con banner in evidenza. Dalla scheda potete anche toccare «Controlla ora» e attivare le notifiche viabilità sul telefono.
 - Archivio checklist: le checklist chiuse restano consultabili, con PDF scaricabile e firma di chi ha chiuso il turno.
+- Checklist per ambulanza: quella della 3091 è definitiva, verificata sul mezzo; quelle di 3092 e 6096 per ora sono provvisorie, uguali alla 3091, e le verificheremo in sede mezzo per mezzo.
 - Secondo equipaggio: quando serve, è possibile segnare anche un secondo equipaggio sul turno.
 
 App: https://progetto-cri-arenzano.vercel.app
@@ -80,6 +81,15 @@ export async function POST(req: Request) {
     recipients = await listAllUserEmails(admin);
   } catch (err) {
     return json({ ok: false, error: err instanceof Error ? err.message : "Lettura iscritti non riuscita." }, 500);
+  }
+
+  if (body.action === "subscribers") {
+    try {
+      const subscribers = await listSubscribers(admin);
+      return json({ ok: true, subscribers, recipients: subscribers.length });
+    } catch (err) {
+      return json({ ok: false, error: err instanceof Error ? err.message : "Lettura iscritti non riuscita." }, 500);
+    }
   }
 
   if (body.action === "preview") {

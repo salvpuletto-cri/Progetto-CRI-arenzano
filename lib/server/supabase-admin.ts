@@ -30,6 +30,50 @@ export async function listAllUserEmails(admin: SupabaseClient): Promise<string[]
   return [...new Set(emails)];
 }
 
+export type Subscriber = {
+  email: string;
+  name: string | null;
+  phone: string | null;
+  defaultRole: string | null;
+  registeredAt: string | null;
+  confirmedAt: string | null;
+};
+
+// Elenco iscritti per il solo amministratore: utenti Auth confermati
+// uniti al profilo (nome, telefono, ruolo abituale) se presente.
+export async function listSubscribers(admin: SupabaseClient): Promise<Subscriber[]> {
+  const users: { id: string; email: string; created_at: string; email_confirmed_at?: string }[] = [];
+  const perPage = 200;
+  for (let page = 1; page <= 50; page++) {
+    const { data, error } = await admin.auth.admin.listUsers({ page, perPage });
+    if (error) throw new Error(`Lettura iscritti non riuscita: ${error.message}`);
+    for (const u of data.users) {
+      if (u.email && u.email_confirmed_at) {
+        users.push({ id: u.id, email: u.email.toLowerCase(), created_at: u.created_at, email_confirmed_at: u.email_confirmed_at });
+      }
+    }
+    if (data.users.length < perPage) break;
+  }
+  const { data: profiles } = await admin
+    .from("profiles")
+    .select("id,name,phone,default_role")
+    .in("id", users.map((u) => u.id));
+  const byId = new Map((profiles ?? []).map((p) => [p.id as string, p]));
+  return users
+    .map((u) => {
+      const p = byId.get(u.id);
+      return {
+        email: u.email,
+        name: (p?.name as string) || null,
+        phone: (p?.phone as string) || null,
+        defaultRole: (p?.default_role as string) || null,
+        registeredAt: u.created_at ?? null,
+        confirmedAt: u.email_confirmed_at ?? null,
+      };
+    })
+    .sort((a, b) => (a.name ?? a.email).localeCompare(b.name ?? b.email, "it"));
+}
+
 const adminEmails = () =>
   (process.env.ADMIN_EMAILS ?? "")
     .split(",")
