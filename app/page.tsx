@@ -7,14 +7,20 @@ import { supabase, supabaseConfigured } from "@/lib/supabase";
 const ROLES = ["Autista", "Capo equipaggio", "Soccorritore", "Soccorritore 2"] as const;
 
 // Checklist "Allegato A: Controllo Ambulanza" CRI Comitato di Arenzano
-// (foto cartacea fornita da Salvatore il 18 dicembre 2026).
-// notOn = ID ambulanza per cui la voce è segnata "NO" sul foglio.
-// Le voci barrate a penna sul foglio sono escluse.
+// (foto cartacea fornita da Salvatore il 18 dicembre 2026; voci barrate
+// a penna escluse). La lista qui sotto è quella verificata in ambulanza
+// con Salvatore il 21 dicembre 2026: è la checklist della 3091.
+// Le checklist sono leggermente diverse per mezzo (Salvatore, 25/12/2026):
+// 3092 e 6096 usano provvisoriamente la stessa lista, con struttura
+// separata in VEHICLE_CHECKLIST_OVERRIDES, finché non vengono verificate
+// in sede. Vedi docs/checklist-per-ambulanza.md per come personalizzarle.
 const VEHICLES = ["3091", "3092", "6096"] as const;
-type CheckItem = { label: string; notOn?: string[] };
-const CHECKLIST: { category: string; items: CheckItem[] }[] = [
+type Vehicle = (typeof VEHICLES)[number];
+type CheckItem = { label: string };
+type ChecklistSection = { category: string; items: CheckItem[] };
+const CHECKLIST_3091: ChecklistSection[] = [
   { category: "Attrezzatura ambulanza", items: [
-    { label: "Barella" }, { label: "Coperta" }, { label: "Sedia", notOn: ["99"] },
+    { label: "Barella" }, { label: "Coperta" }, { label: "Sedia" },
     { label: "Barella a cucchiaio (Scoop)" }, { label: "Borsa accessori Scoop (cinghie e ferma capo)" },
     { label: "Tavola spinale" },
     { label: "Collari cervicali (rosso/verde - giallo/arancione)" },
@@ -24,7 +30,7 @@ const CHECKLIST: { category: string; items: CheckItem[] }[] = [
     { label: "N° 2 bombolini O2" }, { label: "Pressione bombole O2 (sostituire se < 50 atm)" },
   ] },
   { category: "Panca", items: [
-    { label: "Materassino a depressione con pompetta", notOn: ["94"] },
+    { label: "Materassino a depressione con pompetta" },
     { label: "Telo portaferiti" },
   ] },
   { category: "Vano alto sinistro posteriore", items: [
@@ -104,6 +110,62 @@ const CHECKLIST: { category: string; items: CheckItem[] }[] = [
   ] },
 ];
 
+// Differenze per mezzo rispetto alla 3091. Vuote finché Salvatore non
+// verifica 3092 e 6096 in sede: NON inventare differenze.
+// Esempio (da usare solo con differenze dettate da Salvatore):
+//   "3092": {
+//     remove: { "Panca": ["Telo portaferiti"] },
+//     add: { "Cabina guida": ["..."] },
+//     rename: { "DAE": { "N° 1 AMBU": "N° 2 AMBU" } },
+//   },
+type ChecklistOverride = {
+  remove?: Record<string, string[]>;
+  add?: Record<string, string[]>;
+  rename?: Record<string, Record<string, string>>;
+};
+const VEHICLE_CHECKLIST_OVERRIDES: Record<Vehicle, ChecklistOverride> = {
+  "3091": {},
+  "3092": {},
+  "6096": {},
+};
+
+// Mezzi con checklist provvisoria (= 3091) in attesa di verifica in sede.
+// Quando un mezzo viene verificato e personalizzato, toglierlo da qui.
+const PROVISIONAL_VEHICLES = new Set<string>(["3092", "6096"]);
+
+function checklistForVehicle(vehicle?: string): ChecklistSection[] {
+  const override =
+    vehicle && (VEHICLES as readonly string[]).includes(vehicle)
+      ? VEHICLE_CHECKLIST_OVERRIDES[vehicle as Vehicle]
+      : {};
+  return CHECKLIST_3091
+    .map(({ category, items }) => {
+      const removed = new Set(override.remove?.[category] ?? []);
+      const renamed = override.rename?.[category] ?? {};
+      const kept = items
+        .filter((i) => !removed.has(i.label))
+        .map((i) => ({ label: renamed[i.label] ?? i.label }));
+      const added = (override.add?.[category] ?? [])
+        .filter((label) => !kept.some((i) => i.label === label))
+        .map((label) => ({ label }));
+      return { category, items: [...kept, ...added] };
+    })
+    .filter(({ items }) => items.length > 0);
+}
+
+const itemKey = (category: string, label: string) =>
+  `${category}::${label}`.toLowerCase().replace(/\s+/g, "-");
+
+// Voci della checklist di un mezzo: archivio e PDF mostrano solo queste,
+// così voci di altri mezzi o di vecchie versioni non ricompaiono.
+function keysForVehicle(vehicle?: string): Set<string> {
+  return new Set(
+    checklistForVehicle(vehicle).flatMap(({ category, items }) =>
+      items.map(({ label }) => itemKey(category, label))
+    )
+  );
+}
+
 type Profile = { id: string; name: string; phone: string; default_role: string };
 type Shift = { id: string; shift_date: string; start_time: string; end_time: string; kind: string; created_by: string | null };
 type Signup = { id: string; shift_id: string; user_id: string; role: string; crew?: number };
@@ -126,22 +188,13 @@ function parseClosureNotes(notes: string | null) {
   };
 }
 
-function groupEntries(entries: Entry[]) {
-  const order = CHECKLIST.map((c) => c.category);
+function groupEntries(entries: Entry[], vehicle?: string) {
+  const order = checklistForVehicle(vehicle).map((c) => c.category);
   const cats = [...new Set(entries.map((e) => e.category))].sort(
     (a, b) => (order.indexOf(a) === -1 ? 999 : order.indexOf(a)) - (order.indexOf(b) === -1 ? 999 : order.indexOf(b))
   );
   return cats.map((category) => ({ category, items: entries.filter((e) => e.category === category) }));
 }
-
-const itemKey = (category: string, label: string) =>
-  `${category}::${label}`.toLowerCase().replace(/\s+/g, "-");
-
-// Voci della checklist attuale: l'archivio e il PDF mostrano solo queste,
-// così le sezioni eliminate in passato non ricompaiono dai vecchi salvataggi.
-const CURRENT_KEYS = new Set(
-  CHECKLIST.flatMap(({ category, items }) => items.map(({ label }) => itemKey(category, label)))
-);
 
 function fmtDate(iso: string) {
   return new Date(iso + "T12:00:00").toLocaleDateString("it-IT", {
@@ -300,7 +353,7 @@ export default function Home() {
     if (c.fuel) line(`Carburante: ${c.fuel}`);
     if (notes) line(`Note: ${notes}`);
     y += 3;
-    for (const { category, items } of groupEntries(entries.filter((e) => e.item_key !== "firma" && CURRENT_KEYS.has(e.item_key)))) {
+    for (const { category, items } of groupEntries(entries.filter((e) => e.item_key !== "firma" && keysForVehicle(vehicle).has(e.item_key)), vehicle)) {
       line(category, 13, true, 7);
       for (const e of items) line(`- ${e.label}: ${statusLabel(e.status)}${e.note ? ` (${e.note})` : ""}`, 11, e.status !== "presente", 5.5);
       y += 3;
@@ -899,7 +952,7 @@ export default function Home() {
               const { vehicle, notes } = parseClosureNotes(c.notes);
               const key = `${c.shift_id}:${c.crew}`;
               const firma = openArchive === key ? archiveEntries.find((e) => e.item_key === "firma") : undefined;
-              const visibleEntries = archiveEntries.filter((e) => e.item_key !== "firma" && CURRENT_KEYS.has(e.item_key));
+              const visibleEntries = archiveEntries.filter((e) => e.item_key !== "firma" && keysForVehicle(vehicle).has(e.item_key));
               const problems = openArchive === key ? visibleEntries.filter((e) => e.status !== "presente") : [];
               return (
                 <div className="activity-item" key={key}>
@@ -930,7 +983,7 @@ export default function Home() {
                       {problems.length > 0 && (
                         <p><strong>Problemi segnalati:</strong> {problems.map((e) => `${e.label} (${statusLabel(e.status)})`).join(", ")}</p>
                       )}
-                      {groupEntries(visibleEntries).map(({ category, items }) => (
+                      {groupEntries(visibleEntries, vehicle).map(({ category, items }) => (
                         <div key={category}>
                           <h3>{category}</h3>
                           {items.map((e) => (
@@ -1073,13 +1126,11 @@ function Checklist({ shift, crew, vehicle, userId, profileName, onDone }: {
   const [msg, setMsg] = useState("");
 
 
-  // Voci applicabili all'ambulanza scelta (sul foglio: "NO" = non presente su quel mezzo)
-  const visible = CHECKLIST
-    .map(({ category, items }) => ({
-      category,
-      items: items.filter((i) => !vehicle || !i.notOn?.includes(vehicle)),
-    }))
-    .filter(({ items }) => items.length > 0);
+  // Checklist del mezzo scelto dall'equipaggio: cambiando mezzo, le voci
+  // comuni mantengono lo stato già segnato (chiave categoria+voce); le
+  // voci non presenti sul nuovo mezzo non vengono chiuse né archiviate.
+  const visible = checklistForVehicle(vehicle);
+  const provisional = PROVISIONAL_VEHICLES.has(vehicle);
 
   useEffect(() => {
     (async () => {
@@ -1161,6 +1212,11 @@ function Checklist({ shift, crew, vehicle, userId, profileName, onDone }: {
           ? `Checklist Equipaggio ${crew} · ambulanza ${vehicle}`
           : `Checklist Equipaggio ${crew} · scegli l'ambulanza qui sopra prima di chiudere`}
       </p>
+      {provisional && (
+        <p className="muted">
+          Checklist provvisoria uguale alla 3091: da verificare su questo mezzo.
+        </p>
+      )}
       {visible.map(({ category, items }) => (
         <div key={category}>
           <h3>{category}</h3>
