@@ -256,18 +256,37 @@ export default function Home() {
   const [role, setRole] = useState<string>(DEFAULT_ROLE);
   const [busy, setBusy] = useState(false);
 
+  // Non deve mai rigettare: è chiamata dopo iscrizioni/cancellazioni già
+  // riuscite, e un suo fallimento non deve trasformarsi in eccezione
+  // davanti al volontario. Ogni query è indipendente (allSettled): se
+  // una fallisce, le altre aggiornano comunque la pagina.
   const loadAll = useCallback(async () => {
     const today = new Date().toISOString().slice(0, 10);
-    const [sh, si, sc, pr, ac] = await Promise.all([
+    const settled = await Promise.allSettled([
       supabase.from("shifts").select("*").gte("shift_date", today).order("shift_date").order("start_time").limit(200),
       supabase.from("signups").select("*"),
       supabase.from("shift_crews").select("*"),
       supabase.from("profiles").select("*"),
       supabase.from("activity").select("*").order("created_at", { ascending: false }).limit(60),
     ]);
+    const dataOf = (i: number) =>
+      settled[i].status === "fulfilled" ? settled[i].value.data : null;
+    const sh = { data: dataOf(0) };
+    const si = { data: dataOf(1) };
+    const sc = { data: dataOf(2) };
+    const pr = { data: dataOf(3) };
+    const ac = { data: dataOf(4) };
     // Dati dal database trattati come non fidati: righe incomplete o
     // ruoli legacy non devono mai far crashare la pagina.
-    if (Array.isArray(sh.data)) setShifts((sh.data as Shift[]).filter((x) => x && typeof x.id === "string"));
+    if (Array.isArray(sh.data)) setShifts((sh.data as Shift[])
+      .filter((x) => x && typeof x.id === "string")
+      .map((x) => ({
+        ...x,
+        shift_date: safeText(x.shift_date),
+        start_time: safeText(x.start_time),
+        end_time: safeText(x.end_time),
+        kind: safeText(x.kind, "Turno"),
+      })));
     if (Array.isArray(si.data)) setSignups((si.data as Signup[])
       .filter((x) => x && typeof x.id === "string" && typeof x.shift_id === "string" && typeof x.user_id === "string")
       .map((x) => ({ ...x, role: roleLabel(x.role), crew: x.crew === 2 ? 2 : 1 })));
@@ -399,11 +418,19 @@ export default function Home() {
     doc.save(`checklist-${datePart}-equipaggio${c.crew}${vehicle ? `-ambulanza${vehicle}` : ""}.pdf`);
   }
 
+  // Pubblicazione in Bacheca: passaggio secondario rispetto a
+  // iscrizione/cancellazione. Non deve mai rigettare: se fallisce,
+  // l'azione principale resta valida e il volontario non deve vedere
+  // un'eccezione per una riga di Bacheca mancata.
   async function postActivity(message: string, shiftId?: string) {
     if (!user) return;
-    await supabase.from("activity").insert({
-      type: "info", message, shift_id: shiftId ?? null, actor_id: user.id,
-    });
+    try {
+      await supabase.from("activity").insert({
+        type: "info", message, shift_id: shiftId ?? null, actor_id: user.id,
+      });
+    } catch {
+      // Bacheca non aggiornata: nessun crash, l'azione resta registrata.
+    }
   }
 
   // Turno di oggi nella finestra di inizio (-30/+60 minuti), se esiste.
@@ -428,7 +455,7 @@ export default function Home() {
     const today = localIsoDate(now);
     const target = inWindowShift ?? (manual
       ? shifts.filter((sh) => sh.shift_date === today)
-          .sort((a, b) => a.start_time.localeCompare(b.start_time))
+          .sort((a, b) => safeText(a.start_time).localeCompare(safeText(b.start_time)))
           .find((sh) => new Date(`${sh.shift_date}T${hhmm(sh.start_time)}:00`) >= new Date(now.getTime() - 60 * 60000)) ?? null
       : null);
     if (!target) {
@@ -448,8 +475,11 @@ export default function Home() {
         ok: boolean; checkedAt: string; problems: TrafficProblem[];
         sources: { name: string; ok: boolean; detail: string }[];
       };
-      const problems = data.problems ?? [];
-      const sourcesNote = (data.sources ?? [])
+      const problems = (Array.isArray(data.problems) ? data.problems : [])
+        .filter((x) => x && typeof x.id === "string" && typeof x.text === "string")
+        .map((x) => ({ id: x.id, text: x.text, source: safeText(x.source, "fonte traffico") }));
+      const sourcesNote = (Array.isArray(data.sources) ? data.sources : [])
+        .filter((x) => x && typeof x.name === "string")
         .map((x) => `${x.name}: ${x.ok ? "ok" : "non raggiungibile"}`).join(" · ");
       let published = 0;
       let status: string;
@@ -515,12 +545,20 @@ export default function Home() {
   // di inizio turno con squadra di almeno 2 persone. Una volta per turno.
   useEffect(() => {
     if (!user || !profile || shifts.length === 0) return;
-    try { if ("Notification" in window) setNotifPerm(Notification.permission); } catch { setNotifPerm("unsupported"); }
-    const shift = shiftInStartWindow();
-    if (!shift || trafficAutoDone.current.has(shift.id)) return;
-    if (teamSize(shift.id) < 2) return;
-    trafficAutoDone.current.add(shift.id);
-    void runTrafficCheck(false);
+    // Questo effect si riattiva a ogni cambio iscrizioni (anche dopo una
+    // cancellazione): nessuna eccezione qui deve buttare giù la pagina.
+    try {
+      try { if ("Notification" in window) setNotifPerm(Notification.permission); } catch { setNotifPerm("unsupported"); }
+      const shift = shiftInStartWindow();
+      if (!shift || trafficAutoDone.current.has(shift.id)) return;
+      if (teamSize(shift.id) < 2) return;
+      trafficAutoDone.current.add(shift.id);
+      void runTrafficCheck(false).catch(() => {
+        // Controllo viabilità fallito: nessun avviso, nessun crash.
+      });
+    } catch {
+      // Dati turno inattesi: salta il controllo automatico.
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, profile, shifts, signups]);
 
@@ -642,14 +680,44 @@ export default function Home() {
   }
 
   async function cancelSignup(shift: Shift, s: Signup) {
-    if (!profile) return; setError("");
-    const { error } = await supabase.from("signups").delete().eq("id", s.id);
-    if (error) { setError(error.message); return; }
-    await postActivity(
-      `${safeText(profile.name, "Volontario")} si è cancellato dal turno ${fmtDate(shift.shift_date)} ${hhmm(shift.start_time)}–${hhmm(shift.end_time)} (Equipaggio ${s.crew === 2 ? 2 : 1}, ${roleLabel(s.role)}): posto libero.`,
-      shift.id
-    );
-    await loadAll();
+    if (!profile || !user) return; setError(""); setNotice("");
+    const crew = s.crew === 2 ? 2 : 1;
+    const when = `${fmtDate(shift.shift_date)} ${hhmm(shift.start_time)}–${hhmm(shift.end_time)}`;
+    let deleted = false;
+    try {
+      const { error } = await supabase.from("signups").delete().eq("id", s.id);
+      if (error) {
+        setError("Cancellazione non riuscita: ricarica la pagina e riprova.");
+        return;
+      }
+      deleted = true;
+      // Da qui la cancellazione è registrata: aggiorna subito la pagina
+      // e dillo al volontario, anche se Bacheca o ricarica falliscono.
+      setSignups((prev) => prev.filter((x) => x.id !== s.id));
+      setNotice(`Cancellazione registrata: ${when}, Equipaggio ${crew}, ${roleLabel(s.role)}. Posto libero.`);
+      try {
+        await postActivity(
+          `${safeText(profile.name, "Volontario")} si è cancellato dal turno ${when} (Equipaggio ${crew}, ${roleLabel(s.role)}): posto libero.`,
+          shift.id
+        );
+      } catch {
+        // Solo Bacheca mancata: la cancellazione resta valida.
+      }
+      try {
+        await loadAll();
+      } catch {
+        setNotice(`Cancellazione registrata: ${when}, Equipaggio ${crew}, ${roleLabel(s.role)}. Ricarica la pagina per vederla aggiornata.`);
+      }
+    } catch {
+      // Eccezione di rete/browser: se la delete era già riuscita non
+      // far rifare la cancellazione al volontario.
+      if (deleted) {
+        setSignups((prev) => prev.filter((x) => x.id !== s.id));
+        setNotice(`Cancellazione registrata: ${when}, Equipaggio ${crew}, ${roleLabel(s.role)}. Ricarica la pagina per vederla aggiornata.`);
+      } else {
+        setError("Cancellazione non riuscita per un problema di rete: ricarica la pagina, controlla il turno e riprova solo se risulti ancora segnato.");
+      }
+    }
   }
 
   const byShift = useMemo(() => {
@@ -686,36 +754,57 @@ export default function Home() {
       setError(`Ambulanza ${next} già in uso in questo orario: non è disponibile.`);
       return;
     }
-    const { error } = await supabase.from("shift_crews").upsert(
-      { shift_id: shift.id, crew, vehicle: next, created_by: user.id },
-      { onConflict: "shift_id,crew" }
-    );
-    if (error) { setError("Ambulanza già assegnata a un altro equipaggio di questo turno."); return; }
-    await loadAll();
+    try {
+      const { error } = await supabase.from("shift_crews").upsert(
+        { shift_id: shift.id, crew, vehicle: next, created_by: user.id },
+        { onConflict: "shift_id,crew" }
+      );
+      if (error) { setError("Ambulanza già assegnata a un altro equipaggio di questo turno."); return; }
+      await loadAll();
+    } catch {
+      setError("Scelta ambulanza non riuscita per un problema di rete: ricarica la pagina e riprova.");
+    }
   }
 
   async function addSecondCrew(shift: Shift) {
-    if (!user || !profile) return; setError("");
-    const { error } = await supabase.from("shift_crews")
-      .insert({ shift_id: shift.id, crew: 2, vehicle: null, created_by: user.id });
-    if (error) { setError(error.message); return; }
-    await postActivity(
-      `${profile.name} ha aggiunto il secondo equipaggio il ${fmtDate(shift.shift_date)} ${hhmm(shift.start_time)}–${hhmm(shift.end_time)}.`,
-      shift.id
-    );
-    await loadAll();
+    if (!user || !profile) return; setError(""); setNotice("");
+    let inserted = false;
+    try {
+      const { error } = await supabase.from("shift_crews")
+        .insert({ shift_id: shift.id, crew: 2, vehicle: null, created_by: user.id });
+      if (error) { setError("Secondo equipaggio non aggiunto: ricarica la pagina e riprova."); return; }
+      inserted = true;
+      setNotice("Secondo equipaggio aggiunto.");
+      await postActivity(
+        `${safeText(profile.name, "Volontario")} ha aggiunto il secondo equipaggio il ${fmtDate(shift.shift_date)} ${hhmm(shift.start_time)}–${hhmm(shift.end_time)}.`,
+        shift.id
+      );
+      await loadAll();
+    } catch {
+      if (inserted) setNotice("Secondo equipaggio aggiunto. Ricarica la pagina per vederlo.");
+      else setError("Secondo equipaggio non aggiunto per un problema di rete: ricarica la pagina e riprova.");
+    }
   }
 
   async function removeSecondCrew(shift: Shift) {
-    if (!profile) return; setError("");
-    const { error } = await supabase.from("shift_crews")
-      .delete().eq("shift_id", shift.id).eq("crew", 2);
-    if (error) { setError(error.message); return; }
-    await postActivity(
-      `${profile.name} ha tolto il secondo equipaggio il ${fmtDate(shift.shift_date)} ${hhmm(shift.start_time)}–${hhmm(shift.end_time)}.`,
-      shift.id
-    );
-    await loadAll();
+    if (!profile || !user) return; setError(""); setNotice("");
+    let deleted = false;
+    try {
+      const { error } = await supabase.from("shift_crews")
+        .delete().eq("shift_id", shift.id).eq("crew", 2);
+      if (error) { setError("Secondo equipaggio non tolto: ricarica la pagina e riprova."); return; }
+      deleted = true;
+      setShiftCrews((prev) => prev.filter((c) => !(c.shift_id === shift.id && c.crew === 2)));
+      setNotice("Secondo equipaggio tolto.");
+      await postActivity(
+        `${safeText(profile.name, "Volontario")} ha tolto il secondo equipaggio il ${fmtDate(shift.shift_date)} ${hhmm(shift.start_time)}–${hhmm(shift.end_time)}.`,
+        shift.id
+      );
+      await loadAll();
+    } catch {
+      if (deleted) setNotice("Secondo equipaggio tolto. Ricarica la pagina per vederlo aggiornato.");
+      else setError("Secondo equipaggio non tolto per un problema di rete: ricarica la pagina e riprova.");
+    }
   }
 
   if (!supabaseConfigured) {

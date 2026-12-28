@@ -21,9 +21,10 @@ export default function Error({
       <div className="card">
         <h2>Turni 118: qualcosa si è inceppato</h2>
         <p>
-          Ricarica la pagina: se avevi appena toccato «Segnami», dopo la
-          ricarica controlla il turno, perché l&apos;iscrizione potrebbe
-          essere già registrata.
+          Ricarica la pagina: se avevi appena toccato «Segnami» o
+          «Cancellami», dopo la ricarica controlla il turno, perché
+          l&apos;iscrizione o la cancellazione potrebbe essere già
+          registrata.
         </p>
         <div className="row" style={{ flexWrap: "wrap" }}>
           <button
