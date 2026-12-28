@@ -3,8 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { supabase, supabaseConfigured } from "@/lib/supabase";
-
-const ROLES = ["Autista", "Capo equipaggio", "Soccorritore", "Soccorritore 2"] as const;
+import { DEFAULT_ROLE, isRole, normalizeRole, roleLabel, ROLES } from "@/lib/roles";
 
 // Checklist "Allegato A: Controllo Ambulanza" CRI Comitato di Arenzano
 // (foto cartacea fornita da Salvatore il 18 dicembre 2026; voci barrate
@@ -196,12 +195,17 @@ function groupEntries(entries: Entry[], vehicle?: string) {
   return cats.map((category) => ({ category, items: entries.filter((e) => e.category === category) }));
 }
 
-function fmtDate(iso: string) {
-  return new Date(iso + "T12:00:00").toLocaleDateString("it-IT", {
+function fmtDate(iso: unknown) {
+  if (typeof iso !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return "Data da verificare";
+  const d = new Date(iso + "T12:00:00");
+  if (Number.isNaN(d.getTime())) return "Data da verificare";
+  return d.toLocaleDateString("it-IT", {
     weekday: "long", day: "numeric", month: "long",
   });
 }
-const hhmm = (t: string) => t.slice(0, 5);
+const hhmm = (t: unknown) => (typeof t === "string" && /^\d{2}:\d{2}/.test(t) ? t.slice(0, 5) : "--:--");
+const safeText = (value: unknown, fallback = "") =>
+  typeof value === "string" && value.trim() ? value : fallback;
 
 // --- Controllo viabilità automatico a inizio turno ---
 // Finestra: da 30 minuti prima a 60 minuti dopo l'inizio del turno di
@@ -249,7 +253,7 @@ export default function Home() {
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
-  const [role, setRole] = useState<string>("Soccorritore");
+  const [role, setRole] = useState<string>(DEFAULT_ROLE);
   const [busy, setBusy] = useState(false);
 
   const loadAll = useCallback(async () => {
@@ -261,23 +265,47 @@ export default function Home() {
       supabase.from("profiles").select("*"),
       supabase.from("activity").select("*").order("created_at", { ascending: false }).limit(60),
     ]);
-    if (sh.data) setShifts(sh.data as Shift[]);
-    if (si.data) setSignups(si.data as Signup[]);
-    if (sc.data) setShiftCrews(sc.data as ShiftCrew[]);
-    if (pr.data) setProfiles(Object.fromEntries((pr.data as Profile[]).map((p) => [p.id, p])));
-    if (ac.data) setActivity(ac.data as Activity[]);
+    // Dati dal database trattati come non fidati: righe incomplete o
+    // ruoli legacy non devono mai far crashare la pagina.
+    if (Array.isArray(sh.data)) setShifts((sh.data as Shift[]).filter((x) => x && typeof x.id === "string"));
+    if (Array.isArray(si.data)) setSignups((si.data as Signup[])
+      .filter((x) => x && typeof x.id === "string" && typeof x.shift_id === "string" && typeof x.user_id === "string")
+      .map((x) => ({ ...x, role: roleLabel(x.role), crew: x.crew === 2 ? 2 : 1 })));
+    if (Array.isArray(sc.data)) setShiftCrews((sc.data as ShiftCrew[])
+      .filter((x) => x && typeof x.shift_id === "string")
+      .map((x) => ({ ...x, crew: x.crew === 2 ? 2 : 1, vehicle: typeof x.vehicle === "string" ? x.vehicle : null })));
+    if (Array.isArray(pr.data)) setProfiles(Object.fromEntries((pr.data as Profile[])
+      .filter((p) => p && typeof p.id === "string")
+      .map((p) => [p.id, {
+        ...p,
+        name: safeText(p.name, "Volontario"),
+        phone: safeText(p.phone),
+        default_role: roleLabel(p.default_role),
+      }])));
+    if (Array.isArray(ac.data)) setActivity((ac.data as Activity[])
+      .filter((a) => a && typeof a.id === "string")
+      .map((a) => ({ ...a, message: safeText(a.message), created_at: safeText(a.created_at) })));
   }, []);
 
   const loadProfile = useCallback(async (u: User) => {
     const { data } = await supabase.from("profiles").select("*").eq("id", u.id).maybeSingle();
-    if (data) { setProfile(data as Profile); return; }
+    if (data) {
+      const p = data as Profile;
+      setProfile({
+        ...p,
+        name: safeText(p.name, "Volontario"),
+        phone: safeText(p.phone),
+        default_role: roleLabel(p.default_role),
+      });
+      return;
+    }
     // Primo accesso dopo conferma email: crea il profilo dai dati di registrazione.
     const meta = u.user_metadata ?? {};
     const draft: Profile = {
       id: u.id,
-      name: meta.name ?? "",
-      phone: meta.phone ?? "",
-      default_role: meta.default_role ?? "Soccorritore",
+      name: safeText(meta.name),
+      phone: safeText(meta.phone),
+      default_role: normalizeRole(meta.default_role),
     };
     if (draft.name && draft.phone) {
       const { error } = await supabase.from("profiles").insert(draft);
@@ -455,10 +483,16 @@ export default function Home() {
           : `Problemi già segnalati in Bacheca per questo turno: nessun doppione. ${sourcesNote}`;
         if (published > 0) {
           await loadAll();
-          if ("Notification" in window && Notification.permission === "granted") {
-            new Notification("⚠️ Viabilità Turni 118", {
-              body: problems.map((x) => x.text).join(" "),
-            });
+          try {
+            if ("Notification" in window && Notification.permission === "granted") {
+              new Notification("⚠️ Viabilità Turni 118", {
+                body: problems.map((x) => x.text).join(" "),
+              });
+            }
+          } catch {
+            // Alcuni browser in-app (es. WhatsApp/iOS) espongono
+            // Notification ma non permettono di crearla: l'avviso in
+            // Bacheca resta valido e l'app non deve crashare.
           }
         }
       }
@@ -481,7 +515,7 @@ export default function Home() {
   // di inizio turno con squadra di almeno 2 persone. Una volta per turno.
   useEffect(() => {
     if (!user || !profile || shifts.length === 0) return;
-    if ("Notification" in window) setNotifPerm(Notification.permission);
+    try { if ("Notification" in window) setNotifPerm(Notification.permission); } catch { setNotifPerm("unsupported"); }
     const shift = shiftInStartWindow();
     if (!shift || trafficAutoDone.current.has(shift.id)) return;
     if (teamSize(shift.id) < 2) return;
@@ -491,14 +525,18 @@ export default function Home() {
   }, [user, profile, shifts, signups]);
 
   async function enableNotifications() {
-    if (!("Notification" in window)) { setNotifPerm("unsupported"); return; }
-    const perm = await Notification.requestPermission();
-    setNotifPerm(perm);
+    try {
+      if (!("Notification" in window)) { setNotifPerm("unsupported"); return; }
+      const perm = await Notification.requestPermission();
+      setNotifPerm(perm);
+    } catch {
+      setNotifPerm("unsupported");
+    }
   }
 
   // Avviso viabilità recente in Bacheca (ultime 3 ore): banner in evidenza.
   const recentTrafficAlert = activity.find((a) =>
-    a.message.startsWith("⚠️ VIABILITÀ") &&
+    safeText(a.message).startsWith("⚠️ VIABILITÀ") &&
     Date.now() - new Date(a.created_at).getTime() < 3 * 60 * 60 * 1000
   );
 
@@ -509,7 +547,7 @@ export default function Home() {
         const { data, error } = await supabase.auth.signUp({
           email, password,
           options: {
-            data: { name, phone, default_role: role },
+            data: { name, phone, default_role: normalizeRole(role) },
             emailRedirectTo: window.location.origin,
           },
         });
@@ -541,7 +579,7 @@ export default function Home() {
 
   async function saveProfile(e: React.FormEvent) {
     e.preventDefault(); if (!user) return; setBusy(true); setError("");
-    const draft: Profile = { id: user.id, name, phone, default_role: role };
+    const draft: Profile = { id: user.id, name, phone, default_role: normalizeRole(role) };
     const { error } = await supabase.from("profiles").upsert(draft);
     if (error) setError(error.message);
     else { setProfile(draft); setNotice("Profilo salvato."); await loadAll(); }
@@ -577,15 +615,30 @@ export default function Home() {
   }
 
   async function signup(shift: Shift, chosenRole: string, crew: number) {
-    if (!user || !profile) return; setError("");
-    const { error } = await supabase.from("signups")
-      .insert({ shift_id: shift.id, user_id: user.id, role: chosenRole, crew });
-    if (error) { setError("Posto già preso o sei già iscritto a questo turno."); return; }
-    await postActivity(
-      `${profile.name} si è segnato come ${chosenRole} (Equipaggio ${crew}) il ${fmtDate(shift.shift_date)} ${hhmm(shift.start_time)}–${hhmm(shift.end_time)}.`,
-      shift.id
-    );
-    await loadAll();
+    if (!user || !profile) return; setError(""); setNotice("");
+    const safeRole = normalizeRole(chosenRole);
+    const safeCrew = crew === 2 ? 2 : 1;
+    let inserted = false;
+    try {
+      const { error } = await supabase.from("signups")
+        .insert({ shift_id: shift.id, user_id: user.id, role: safeRole, crew: safeCrew });
+      if (error) { setError("Posto già preso o sei già iscritto a questo turno."); return; }
+      inserted = true;
+      await postActivity(
+        `${safeText(profile.name, "Volontario")} si è segnato come ${safeRole} (Equipaggio ${safeCrew}) il ${fmtDate(shift.shift_date)} ${hhmm(shift.start_time)}–${hhmm(shift.end_time)}.`,
+        shift.id
+      );
+      await loadAll();
+      setNotice(`Iscrizione registrata: ${safeRole}, Equipaggio ${safeCrew}.`);
+    } catch {
+      // Se l'insert è riuscito, l'iscrizione è valida anche se Bacheca o
+      // ricarica dati falliscono: non farla rifare al volontario.
+      if (inserted) {
+        setNotice(`Iscrizione registrata: ${safeRole}, Equipaggio ${safeCrew}. Ricarica la pagina per vederla aggiornata.`);
+      } else {
+        setError("Iscrizione non riuscita per un problema di rete: ricarica la pagina e riprova.");
+      }
+    }
   }
 
   async function cancelSignup(shift: Shift, s: Signup) {
@@ -593,7 +646,7 @@ export default function Home() {
     const { error } = await supabase.from("signups").delete().eq("id", s.id);
     if (error) { setError(error.message); return; }
     await postActivity(
-      `${profile.name} si è cancellato dal turno ${fmtDate(shift.shift_date)} ${hhmm(shift.start_time)}–${hhmm(shift.end_time)} (Equipaggio ${s.crew ?? 1}, ${s.role}): posto libero.`,
+      `${safeText(profile.name, "Volontario")} si è cancellato dal turno ${fmtDate(shift.shift_date)} ${hhmm(shift.start_time)}–${hhmm(shift.end_time)} (Equipaggio ${s.crew === 2 ? 2 : 1}, ${roleLabel(s.role)}): posto libero.`,
       shift.id
     );
     await loadAll();
@@ -751,7 +804,7 @@ export default function Home() {
   return (
     <>
       <header className="top"><div className="inner">
-        <div><h1>Turni 118</h1><p>Ciao {profile.name} · {profile.default_role}</p></div>
+        <div><h1>Turni 118</h1><p>Ciao {safeText(profile.name, "Volontario")} · {roleLabel(profile.default_role)}</p></div>
         <button className="ghost small" onClick={() => supabase.auth.signOut()}>Esci</button>
       </div></header>
       <div className="wrap">
@@ -760,13 +813,13 @@ export default function Home() {
           <button className={tab === "viabilita" ? "active" : ""} onClick={() => setTab("viabilita")}>Viabilità</button>
           <button className={tab === "bacheca" ? "active" : ""} onClick={() => setTab("bacheca")}>Bacheca</button>
           <button className={tab === "archivio" ? "active" : ""} onClick={() => { setTab("archivio"); loadArchive(); }}>Archivio</button>
-          <button className={tab === "account" ? "active" : ""} onClick={() => { setName(profile.name); setPhone(profile.phone); setRole(profile.default_role); setTab("account"); }}>Account</button>
+          <button className={tab === "account" ? "active" : ""} onClick={() => { setName(profile.name); setPhone(profile.phone); setRole(normalizeRole(profile.default_role)); setTab("account"); }}>Account</button>
         </div>
         {error && <div className="err">{error}</div>}
         {notice && <div className="ok">{notice}</div>}
         {recentTrafficAlert && (
           <button className="traffic-banner" onClick={() => setTab("bacheca")}>
-            {recentTrafficAlert.message.replace(/\s*\[viabilita:[^\]]+\]/, "")}
+            {safeText(recentTrafficAlert.message).replace(/\s*\[viabilita:[^\]]+\]/, "")}
             <span> Tocca per aprire la Bacheca.</span>
           </button>
         )}
@@ -831,6 +884,17 @@ export default function Home() {
                           </div>
                         );
                       })}
+                      {crewList.filter((x) => !isRole(x.role)).map((s) => (
+                        <div className="slot" key={s.id}>
+                          <div>
+                            <div className="role">{roleLabel(s.role)}</div>
+                            <div className="muted">{profiles[s.user_id]?.name ?? "Volontario"}{profiles[s.user_id]?.phone ? ` · ${profiles[s.user_id].phone}` : ""}</div>
+                          </div>
+                          {s.user_id === user.id && (
+                            <button className="ghost small" onClick={() => cancelSignup(shift, s)}>Cancellami</button>
+                          )}
+                        </div>
+                      ))}
                       <button className="ghost" style={{ width: "100%", marginTop: 12 }}
                         onClick={() => setOpenChecklist(openChecklist === checkKey ? null : checkKey)}>
                         {openChecklist === checkKey ? `Chiudi checklist Equipaggio ${crew}` : `Checklist Equipaggio ${crew}${vehicle ? ` · ambulanza ${vehicle}` : ""}`}
@@ -933,8 +997,8 @@ export default function Home() {
             <p className="muted">Iscrizioni, cancellazioni e mancanze segnalate in checklist.</p>
             {activity.length === 0 && <p className="muted">Ancora nessun aggiornamento.</p>}
             {activity.map((a) => (
-              <div className={a.message.startsWith("⚠️ VIABILITÀ") ? "activity-item traffic-item" : "activity-item"} key={a.id}>
-                {a.message.replace(/\s*\[viabilita:[^\]]+\]/, "")}
+              <div className={safeText(a.message).startsWith("⚠️ VIABILITÀ") ? "activity-item traffic-item" : "activity-item"} key={a.id}>
+                {safeText(a.message).replace(/\s*\[viabilita:[^\]]+\]/, "")}
                 <time>{new Date(a.created_at).toLocaleString("it-IT")}</time>
               </div>
             ))}
