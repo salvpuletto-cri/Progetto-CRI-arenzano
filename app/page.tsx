@@ -74,8 +74,9 @@ const CHECKLIST_3091: ChecklistSection[] = [
     { label: "Tasca interna: rasoi, garze, piastre di ricambio, piastre pediatriche" },
   ] },
   { category: "Rescue Bag Grande - Verde", items: [
-    { label: "AMBU con reservoir n°3 masch. pediatriche n°3 masch. adulto" },
-    { label: "Canule di Guedel" },
+    { label: "Cannule di Guedel" },
+    { label: "Pocket mask" },
+    { label: "Filtro AMBU" },
   ] },
   { category: "Rescue Bag Grande - Arancio", items: [
     { label: "Forbici piccole - Tiralingua" },
